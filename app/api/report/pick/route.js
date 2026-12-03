@@ -89,9 +89,10 @@ export async function POST(req) {
   let body;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'bad request' }, { status: 400 }); }
   // the browser sends the address without the unit (dong-ho); trimmed again here in case
+  // a full address, or just a station or a building ("상일동역", "고덕아르테온")
   const start = startPoint(body.start);
-  const home = homeArea(start);
-  if (!home) return NextResponse.json({ error: '주소에서 구·동을 찾지 못했어요. 내 정보의 주소를 확인해 주세요.' }, { status: 400 });
+  if (!start) return NextResponse.json({ error: '출발할 곳을 알 수 없어요. 내 정보에 주소나 가까운 역 이름을 넣어 주세요.' }, { status: 400 });
+  const home = homeArea(start) || `${start} (서울 강동구 고덕동 근처)`;
   if (!(await allowed(req))) return NextResponse.json({ error: '오늘은 더 추천받을 수 없어요. 내일 다시 해 주세요.' }, { status: 429 });
 
   const input = {

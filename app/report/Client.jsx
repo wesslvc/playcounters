@@ -136,7 +136,7 @@ export default function Client() {
             <label className="rp-short">학년<input value={me.grade} onChange={set('grade')} inputMode="numeric" /></label>
             <label className="rp-short">반<input value={me.cls} onChange={set('cls')} inputMode="numeric" placeholder="1" /></label>
             <label className="rp-short">번호<input value={me.num} onChange={set('num')} inputMode="numeric" placeholder="14" /></label>
-            <label className="rp-wide"><span>집 주소 <em>선택 · 안 쓰면 학교(광문고)에서 출발하는 걸로 장소를 골라요</em></span><input value={me.address} onChange={set('address')} placeholder="서울특별시 강동구 고덕로 333 고덕아르테온 105동 1203호" /></label>
+            <label className="rp-wide"><span>집 주소 <em>선택 · 정확한 주소 말고 "상일동역"처럼 가까운 역이나 아파트 이름만 써도 돼요. 안 쓰면 학교(광문고)에서 출발해요</em></span><input value={me.address} onChange={set('address')} placeholder="예: 상일동역, 고덕아르테온, 서울 강동구 고덕로 333" /></label>
             <label>전화번호<input value={me.phone} onChange={set('phone')} inputMode="tel" placeholder="010-0000-0000" /></label>
             <label><span>보호자 이름 <em>선택</em></span><input value={me.parent} onChange={set('parent')} placeholder="서명란 옆에 들어가요" /></label>
           </div>

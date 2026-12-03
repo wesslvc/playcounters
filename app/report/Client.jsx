@@ -148,7 +148,7 @@ export default function Client() {
           <h2><small>02</small>장소</h2>
           <div className="rp-aipick">
             <b>AI가 골라 주기</b>
-            <p className="rp-hint rp-tight">무료·예약 없음·금방 둘러보기, 버스·지하철로 갈아타기 없이, 집에서 가깝고 한 회차 장소끼리 붙어 있는 곳을 한꺼번에 따져서 골라요. 먼 곳은 빼요.</p>
+            <p className="rp-hint rp-tight">무료·예약 없음, 정문·표지석 앞에서 사진만 찍고 바로 나올 수 있고, 집에서 가깝고, 한 회차 장소를 하루에 다 찍을 수 있게 붙어 있는 곳으로 골라요. 먼 곳은 빼요.</p>
             <button className="rp-ai" onClick={aiPick} disabled={busy.has('pick') || busy.has(1) || busy.has(2)}>{busy.has('pick') ? '고르는 중…' : '날먹 장소로 1차·2차 다 골라 주기'}</button>
             <p className="rp-hint">출발: {from}{me.address.trim() ? ' (길찾기를 위해 동·호수만 빼고 보내요)' : ' (집 주소를 넣으면 집에서 출발해요)'}. 장소마다 가는 길도 같이 찾아 줘요. 1분쯤 걸려요.</p>
           </div>

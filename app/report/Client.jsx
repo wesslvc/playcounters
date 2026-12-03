@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind, startPoint } from '@/lib/report/places';
+import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind, startPoint, homeArea } from '@/lib/report/places';
 import { fits, sizeToFit, SMALL_1, SMALL_2 } from '@/lib/report/fit';
 import { fillSection, fillForm, headerXml } from '@/lib/report/hwpx';
 import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
@@ -68,7 +68,7 @@ export default function Client() {
   });
 
   // trips start from home when given, else from school
-  const from = startPoint(me.address) || SCHOOL;
+  const from = (homeArea(me.address) && startPoint(me.address)) || SCHOOL;
 
   async function aiPick() {
     if ((picks[1].length || picks[2].length) && !window.confirm('지금 고른 장소를 AI 추천으로 바꿀까요?')) return;
@@ -106,7 +106,7 @@ export default function Client() {
   });
   const textsFit = (r) => ['plan', 'study', 'experience'].every((k) => fits(texts[r][k], k).ok);
   const canPreview = (r) => !missing.length && picks[r].length === ROUNDS[r].days.length && texts[r].plan && texts[r].study && texts[r].experience;
-  const canBuild = (r) => !missing.length && picks[r].length === ROUNDS[r].days.length && texts[r].plan && texts[r].study && texts[r].experience && textsFit(r)
+  const canBuild = (r) => addrOk && !missing.length && picks[r].length === ROUNDS[r].days.length && texts[r].plan && texts[r].study && texts[r].experience && textsFit(r)
     && !problems(picks).some((m) => m.startsWith(ROUNDS[r].label) || !/^[12]차/.test(m));
 
   function download(r) {
@@ -120,6 +120,7 @@ export default function Client() {
   }
 
   const set = (k) => (e) => setMe((m) => ({ ...m, [k]: e.target.value }));
+  const addrOk = !me.address.trim() || !!homeArea(me.address);
   const addrFit = !me.address || (sizeToFit(me.address, 'address1', SMALL_1) && sizeToFit(me.address, 'address2', SMALL_2));
 
   return (
@@ -136,10 +137,11 @@ export default function Client() {
             <label className="rp-short">학년<input value={me.grade} onChange={set('grade')} inputMode="numeric" /></label>
             <label className="rp-short">반<input value={me.cls} onChange={set('cls')} inputMode="numeric" placeholder="1" /></label>
             <label className="rp-short">번호<input value={me.num} onChange={set('num')} inputMode="numeric" placeholder="14" /></label>
-            <label className="rp-wide"><span>집 주소 <em>선택 · 정확한 주소 말고 "상일동역"처럼 가까운 역이나 아파트 이름만 써도 돼요. 안 쓰면 학교(광문고)에서 출발해요</em></span><input value={me.address} onChange={set('address')} placeholder="예: 상일동역, 고덕아르테온, 서울 강동구 고덕로 333" /></label>
+            <label className="rp-wide"><span>집 주소 (서류용) <em>선택 · 신청서·보고서 주소란에 그대로 들어가요. "상일동역" 같은 역·건물 이름만은 안 되고, 도로명 주소로 써 주세요. 안 쓰면 주소란은 비고, 장소는 학교(광문고)에서 출발하는 걸로 골라요</em></span><input value={me.address} onChange={set('address')} placeholder="서울특별시 강동구 고덕로 333 고덕아르테온 105동 1203호" /></label>
             <label>전화번호<input value={me.phone} onChange={set('phone')} inputMode="tel" placeholder="010-0000-0000" /></label>
             <label><span>보호자 이름 <em>선택</em></span><input value={me.parent} onChange={set('parent')} placeholder="서명란 옆에 들어가요" /></label>
           </div>
+          {!addrOk && <p className="rp-warn">서류에 들어가는 주소라 역·건물 이름만으로는 안 돼요. "서울특별시 강동구 ○○로 123"처럼 도로명 주소로 써 주세요.</p>}
           {!addrFit && <p className="rp-warn">주소가 너무 길어서 양식 칸에 다 안 들어가요. 조금 줄여 주세요.</p>}
           <p className="rp-hint">예: 30114 원은성 → 학년 3, 반 1, 번호 14, 이름 원은성. 주소를 비워 두면 서류의 주소 칸도 비어요.</p>
         </section>

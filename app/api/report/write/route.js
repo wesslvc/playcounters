@@ -89,7 +89,7 @@ function trimToFit(text, key) {
 
 /** The plan lines: the goal, then "date place - activity" for each day. */
 const planLines = (round, places, goal, days) => [
-  `목표: ${goal.trim()}`,
+  `목표: ${goal.trim().replace(/[.。]?$/, '.')}`,
   ...places.map((p, i) => `${ROUNDS[round].days[i]} ${p.name} - ${(days[i] || '').trim()}`),
 ];
 

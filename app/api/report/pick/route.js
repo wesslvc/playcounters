@@ -83,9 +83,11 @@ async function allowed(req) {
 }
 
 
+// a place on the list keeps its own kind, whatever the model called it
+const KNOWN = new Map(PLACES.map((p) => [p.name.replace(/\s+/g, ''), p.kind]));
 const clean = (list) => (list || []).map((p) => ({
   name: String(p.name || '').trim().slice(0, 30),
-  kind: KINDS[p.kind] ? p.kind : 'other',
+  kind: KNOWN.get(String(p.name || '').replace(/\s+/g, '')) || (KINDS[p.kind] ? p.kind : 'other'),
   why: String(p.why || '').trim().slice(0, 60),
   how: String(p.how || '').trim().slice(0, 60),
   station: String(p.station || '').trim().slice(0, 20),

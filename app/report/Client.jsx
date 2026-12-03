@@ -99,7 +99,9 @@ export default function Client() {
     ...me, places: picks[r], plan: texts[r].plan.split('\n'), study: texts[r].study, experience: texts[r].experience,
     applied: dates[r].applied, reported: dates[r].reported,
   });
-  const canBuild = (r) => !missing.length && picks[r].length === ROUNDS[r].days.length && texts[r].plan && texts[r].study && texts[r].experience
+  const textsFit = (r) => ['plan', 'study', 'experience'].every((k) => fits(texts[r][k], k).ok);
+  const canPreview = (r) => !missing.length && picks[r].length === ROUNDS[r].days.length && texts[r].plan && texts[r].study && texts[r].experience;
+  const canBuild = (r) => !missing.length && picks[r].length === ROUNDS[r].days.length && texts[r].plan && texts[r].study && texts[r].experience && textsFit(r)
     && !problems(picks).some((m) => m.startsWith(ROUNDS[r].label) || !/^[12]차/.test(m));
 
   function download(r) {
@@ -226,7 +228,7 @@ export default function Client() {
                 <h3>{ROUNDS[r].label} 신청서 · 결과보고서</h3>
                 <button className="rp-save" onClick={() => download(r)} disabled={!canBuild(r)}>.hwpx 저장</button>
               </div>
-              {canBuild(r) ? <Preview round={r} data={formData(r)} /> : <p className="rp-hint">정보, 장소, 내용을 다 채우면 여기 양식이 그대로 보여요.</p>}
+              {canPreview(r) ? <Preview round={r} data={formData(r)} /> : <p className="rp-hint">정보, 장소, 내용을 다 채우면 여기 양식이 그대로 보여요.</p>}
             </div>
           ))}
         </section>
@@ -263,9 +265,11 @@ function Preview({ round, data }) {
   const [width, setWidth] = useState(0);
   const [over, setOver] = useState([]);
   const header = useMemo(() => headerXml(), []);
-  const pages = useMemo(() => {
-    try { return formHtml(fillSection(round, data), header, 1); } catch { return []; }
-  }, [round, JSON.stringify(data), header]); // eslint-disable-line react-hooks/exhaustive-deps
+  const section = useMemo(() => {
+    try { return fillSection(round, data); } catch { return null; }
+  }, [round, JSON.stringify(data)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // drawn once plain to measure, then again with any overflowing cell marked
+  const pages = useMemo(() => (section ? formHtml(section, header, 1, over) : []), [section, header, over]);
 
   useEffect(() => {
     const el = box.current;
@@ -276,14 +280,18 @@ function Preview({ round, data }) {
   }, []);
   useEffect(() => {
     const el = box.current;
-    if (!el) return;
-    document.fonts?.ready.then(() => {
-      el.querySelectorAll('.hc.over').forEach((c) => c.classList.remove('over'));
-      const bad = overflowing(el);
-      bad.forEach((c) => c.classList.add('over'));
-      setOver(bad.map((c) => c.textContent.slice(0, 12)));
-    });
-  }, [pages, width]);
+    if (!el) return undefined;
+    let live = true;
+    // measured once the fonts are in (earlier, fallback fonts can make a cell look overfull)
+    const check = () => {
+      if (!live) return;
+      const bad = overflowing(el).map((c) => c.dataset.addr).sort();
+      setOver((o) => (o.join() === bad.join() ? o : bad));
+    };
+    (document.fonts?.ready ?? Promise.resolve()).then(check);
+    const t = setTimeout(check, 1200);
+    return () => { live = false; clearTimeout(t); };
+  }, [section, width]);
 
   const scale = width ? Math.min(1, width / (47610 * (96 / 7200))) : 1;
   return (

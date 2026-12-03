@@ -17,7 +17,7 @@ import { fits } from '@/lib/report/fit';
  */
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300; // the Flex tier is cheaper but slower
 
 const MODEL = () => process.env.OPENAI_MODEL_REPORT || process.env.OPENAI_MODEL_FAST || 'gpt-6-luna';
 const PER_DAY = 40; // writes a day, per visitor
@@ -99,7 +99,7 @@ export async function POST(req) {
   };
 
   try {
-    let out = await ask(MODEL(), INSTRUCTIONS, input, SCHEMA, undefined, 'low');
+    let out = await ask(MODEL(), INSTRUCTIONS, input, SCHEMA, undefined, 'low', 'flex');
     let plan = planLines(round, places, out.goal, out.days);
     // over a cell: one rewrite, told by how much
     const over = ['plan', 'study', 'experience'].filter((k) => !fits(k === 'plan' ? plan.join('\n') : out[k], k).ok);
@@ -109,7 +109,7 @@ export async function POST(req) {
         return `${k}: ${f.lines}줄인데 ${f.max}줄까지만 들어감`;
       }).join(', ');
       try {
-        out = await ask(MODEL(), `${INSTRUCTIONS}\n이전 답이 칸을 넘쳤다 (${note}). 같은 내용으로 더 짧게 다시 써라.`, { ...input, previous: out }, SCHEMA, undefined, 'low');
+        out = await ask(MODEL(), `${INSTRUCTIONS}\n이전 답이 칸을 넘쳤다 (${note}). 같은 내용으로 더 짧게 다시 써라.`, { ...input, previous: out }, SCHEMA, undefined, 'low', 'flex');
         plan = planLines(round, places, out.goal, out.days);
       } catch { /* keep the first, trimmed below */ }
     }

@@ -17,7 +17,7 @@ import { KINDS, PLACES, problems, isBanned, homeArea, startPoint } from '@/lib/r
  */
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 120; // a route search for each place takes a while
+export const maxDuration = 300; // a route search for each place, on the slower Flex tier
 
 const MODEL = () => process.env.OPENAI_MODEL_REPORT || process.env.OPENAI_MODEL_FAST || 'gpt-6-luna';
 const PER_DAY = 40;
@@ -66,7 +66,13 @@ const INSTRUCTIONS = `고등학생의 개인 교외체험학습 장소를 고른
 - why: 이 학생에게 왜 좋은지 한 줄(25자 이내). 거리나 이동을 말할 때는 학생이 사는 동네 기준.
 - how: 출발지(start)에서 그곳까지 가는 대중교통 길 한 줄(30자 이내). 가까운 정류장·역 이름, 버스 번호나 지하철 노선, 대략 걸리는 시간. 예: "고덕역 5호선→광화문역, 약 40분", "3318번 버스 15분". 걸어갈 수 있으면 "걸어서 10분".
 - 웹 검색으로 출발지 근처 정류장·역과 노선을 확인하고, 확인되지 않는 버스 번호는 지어내지 말고 지하철 노선이나 "버스 1번 환승"처럼 쓸 것.
-- 고르는 방식(way)을 가장 중요하게 따르고, 학생의 취향(likes: 좋아하는 종류를 더 많이), 범위(range), 역 몰기(one_station)를 반영한다. likes가 비었으면 골고루.`;
+- 고르는 방식(way)의 모든 조건(날먹, 가까움, 교통, 서로 붙어 있음)을 항상 종합해서 따진다. 그중 first에 적힌 것을 조금 더 무겁게 보되 나머지를 버리지 말 것. 범위(range)를 지킬 것. 종류는 골고루.`;
+
+const FIRST = {
+  cluster: '서로 붙어 있는 곳 우선: 한 회차를 역 1~2개에서 걸어서 다 찍을 수 있게',
+  near: '집(출발지)에서 가까운 곳 우선: 걸어서 가거나 한두 정거장',
+  transit: '대중교통이 편한 곳 우선: 갈아타지 않고 한 번에, 역에서 바로',
+};
 
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -108,10 +114,9 @@ export async function POST(req) {
     start, // where each trip starts: the road address and the building, no unit
     home_area: home,
     school: '서울 강동구 고덕동 광문고등학교',
-    // what the student likes, how far they will go, and whether to keep a day to one station
-    likes: (body.likes || []).map((k) => KINDS[k]).filter(Boolean),
+    // what to weigh a little more; everything else is still weighed together
+    first: FIRST[body.first] || FIRST.cluster,
     range: body.range === 'far' ? '5호선으로 한 번에 가는 곳이면 광화문까지 가도 된다' : '강동구·하남 미사·송파 동쪽 동네 안에서만. 광화문·종로·동대문·왕십리는 넣지 말 것',
-    one_station: body.oneStation !== false ? '한 회차를 역 1~2개로 몰아서' : '역은 상관없이',
     known_easy_places: PLACES.filter((p) => p.station).map((p) => `${p.name}(${p.station})`),
     way: WAY,
     avoid: (body.avoid || []).map((n) => String(n).slice(0, 30)).slice(0, 20),
@@ -119,9 +124,9 @@ export async function POST(req) {
   // routes looked up on the web; when that is slow or fails, the model's own knowledge
   const search = [{ type: 'web_search', search_context_size: 'low' }];
   const go = async (instructions, inp) => {
-    try { return await ask(MODEL(), instructions, inp, SCHEMA, AbortSignal.timeout(75000), 'low', null, search); } catch (e) {
+    try { return await ask(MODEL(), instructions, inp, SCHEMA, AbortSignal.timeout(150000), 'low', 'flex', search); } catch (e) {
       if (/openai 4\d\d/.test(e.message) && !/web_search|tool/i.test(e.message)) throw e;
-      return ask(MODEL(), instructions, inp, SCHEMA, AbortSignal.timeout(35000), 'low');
+      return ask(MODEL(), instructions, inp, SCHEMA, AbortSignal.timeout(60000), 'low', 'flex');
     }
   };
   try {
@@ -146,7 +151,7 @@ export async function POST(req) {
     let issues = problems(picks);
     if (issues.length) {
       // one more go, told what was wrong
-      out = await ask(MODEL(), `${INSTRUCTIONS}\n이전 답의 문제: ${issues.join(' / ')} 이 문제를 고쳐서 다시. 바꾸지 않는 곳의 how는 그대로 둘 것.`, { ...input, previous: out }, SCHEMA, AbortSignal.timeout(30000), 'low');
+      out = await ask(MODEL(), `${INSTRUCTIONS}\n이전 답의 문제: ${issues.join(' / ')} 이 문제를 고쳐서 다시. 바꾸지 않는 곳의 how는 그대로 둘 것.`, { ...input, previous: out }, SCHEMA, AbortSignal.timeout(80000), 'low', 'flex');
       ({ cands, picks } = choose(out));
       issues = problems(picks);
     }

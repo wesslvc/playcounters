@@ -31,9 +31,8 @@ export default function Client() {
   const [round, setRound] = useState(1);
   const [custom, setCustom] = useState('');
   const [cands, setCands] = useState({ 1: [], 2: [] }); // the AI's candidates, more than needed
-  const [likes, setLikes] = useState([]); // kinds of place the student prefers
+  const [first, setFirst] = useState('cluster'); // what to weigh first: 'cluster', 'near' or 'transit'; the rest still count
   const [range, setRange] = useState('near'); // 'near': the neighbourhood; 'far': line 5 as far as 광화문
-  const [oneStation, setOneStation] = useState(true);
   const [busy, setBusy] = useState(new Set()); // what is running: 'pick', 1, 2
   const start = (k) => setBusy((b) => new Set(b).add(k));
   const done = (k) => setBusy((b) => { const n = new Set(b); n.delete(k); return n; });
@@ -80,7 +79,7 @@ export default function Client() {
     try {
       const res = await fetch('/api/report/pick', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ start: from, likes, range, oneStation }),
+        body: JSON.stringify({ start: from, first, range }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || '추천에 실패했어요');
@@ -157,11 +156,10 @@ export default function Client() {
             <b>AI가 골라 주기</b>
             <p className="rp-hint rp-tight">산·오르막 없이 평지로, 역·정류장에서 10분 안에 걸어가서 정문·표지석 앞에서 사진만 찍고 나올 수 있는 곳만 골라요. 무료·예약 없음, 한 회차를 하루에 다 찍을 수 있게 가까이. 먼 곳은 빼요.</p>
             <div className="rp-prefs">
-              <span>좋아하는 곳 <em>여러 개 · 안 고르면 골고루</em></span>
+              <span>우선 <em>뭘 골라도 가까움·교통·묶임·날먹을 다 같이 따지고, 고른 걸 조금 더 무겁게 봐요</em></span>
               <div className="rp-chips">
-                {Object.entries(KINDS).filter(([k]) => k !== 'other' && k !== 'mountain').map(([k, label]) => (
-                  <button key={k} className="rp-chip" aria-pressed={likes.includes(k)}
-                          onClick={() => setLikes((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]))}>{k === 'stream' ? '하천 산책' : label}</button>
+                {[['cluster', '묶인 곳 우선 (한 역에서 여러 곳)'], ['near', '가까운 곳 우선'], ['transit', '교통 편한 곳 우선']].map(([k, label]) => (
+                  <button key={k} className="rp-chip" aria-pressed={first === k} onClick={() => setFirst(k)}>{label}</button>
                 ))}
               </div>
               <span>범위</span>
@@ -169,14 +167,9 @@ export default function Client() {
                 <button className="rp-chip" aria-pressed={range === 'near'} onClick={() => setRange('near')}>동네만 (명일·고덕·상일·강일·미사·천호·암사)</button>
                 <button className="rp-chip" aria-pressed={range === 'far'} onClick={() => setRange('far')}>5호선 타고 광화문까지</button>
               </div>
-              <span>이동</span>
-              <div className="rp-chips">
-                <button className="rp-chip" aria-pressed={oneStation} onClick={() => setOneStation(true)}>한 역에 몰아서</button>
-                <button className="rp-chip" aria-pressed={!oneStation} onClick={() => setOneStation(false)}>상관없음</button>
-              </div>
             </div>
             <button className="rp-ai" onClick={aiPick} disabled={busy.has('pick') || busy.has(1) || busy.has(2)}>{busy.has('pick') ? '고르는 중…' : '날먹 장소로 1차·2차 다 골라 주기'}</button>
-            <p className="rp-hint">출발: {from}{me.address.trim() ? ' (길찾기를 위해 동·호수만 빼고 보내요)' : ' (집 주소를 넣으면 집에서 출발해요)'}. 장소마다 가는 길도 같이 찾아 줘요. 1분쯤 걸려요.</p>
+            <p className="rp-hint">출발: {from}{me.address.trim() ? ' (길찾기를 위해 동·호수만 빼고 보내요)' : ' (집 주소를 넣으면 집에서 출발해요)'}. 장소마다 가는 길도 같이 찾아 줘요. 싼 방식으로 돌려서 1~3분쯤 걸리고, 가끔 실패하면 한 번 더 눌러 주세요.</p>
           </div>
           <div className="rp-tabs" role="tablist">
             {[1, 2].map((r) => (

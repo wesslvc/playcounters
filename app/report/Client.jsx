@@ -30,6 +30,7 @@ export default function Client() {
   const [dates, setDates] = useState({ 1: { applied: ROUNDS[1].applied, reported: ROUNDS[1].reported }, 2: { applied: ROUNDS[2].applied, reported: ROUNDS[2].reported } });
   const [round, setRound] = useState(1);
   const [custom, setCustom] = useState('');
+  const [cands, setCands] = useState({ 1: [], 2: [] }); // the AI's candidates, more than needed
   const [busy, setBusy] = useState(new Set()); // what is running: 'pick', 1, 2
   const start = (k) => setBusy((b) => new Set(b).add(k));
   const done = (k) => setBusy((b) => { const n = new Set(b); n.delete(k); return n; });
@@ -81,6 +82,7 @@ export default function Client() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || '추천에 실패했어요');
       setPicks(j.picks);
+      setCands(j.cands ?? { 1: [], 2: [] });
       setTexts({ 1: blankText, 2: blankText }); // the texts were written for the old places
       if (j.issues?.length) setNote(`AI 추천에 손볼 곳이 있어요: ${j.issues[0]}`);
     } catch (e) { setNote(e.message); } finally { done('pick'); }
@@ -161,6 +163,21 @@ export default function Client() {
               </button>
             ))}
           </div>
+          {cands[round].length > 0 && (
+            <div className="rp-cands">
+              <span>AI 후보 {cands[round].length}곳 · 눌러서 넣고 빼세요 ({list.length}/{need})</span>
+              {cands[round].map((p) => {
+                const on = list.some((x) => x.name === p.name);
+                return (
+                  <button key={p.name} className="rp-cand" aria-pressed={on} onClick={() => add(p)}>
+                    <b>{on ? '✓ ' : '+ '}{p.name}<i>{KINDS[p.kind]}</i></b>
+                    {p.how && <small className="rp-how">🚌 {p.how}</small>}
+                    {p.why && <small className="rp-why">{p.why}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <ol className="rp-days">
             {ROUNDS[round].days.map((d, i) => (
               <li key={d}>

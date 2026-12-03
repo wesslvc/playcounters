@@ -30,9 +30,10 @@ const WAY = `"날먹"이 되는 곳. 아래를 모두 함께 따져 가장 편�
 4) 한 회차의 장소들은 서로 가까이 모여 있어 이동이 편하게.
 5) 안에 들어가 오래 볼 필요 없이 입구 표지석·안내판·정문 앞에서 인증 사진만 찍고 바로 나올 수 있는 곳.
 7) 산·등산로·언덕처럼 올라가야 하는 곳은 절대 넣지 말 것(kind=mountain 금지). 평지로 걷는 곳만.
-8) 지하철역이나 버스정류장에서 걸어서 10분 안. 한참 걸어 들어가야 하는 큰 공원 안쪽이나 외진 곳은 빼기.
+8) 대학 캠퍼스도 좋다(정문 앞 인증 사진). 단 위 거리 조건 안에서.
+9) 지하철역이나 버스정류장에서 걸어서 10분 안. 한참 걸어 들어가야 하는 큰 공원 안쪽이나 외진 곳은 빼기.
 6) 한 회차 장소들을 하루 안에 다 돌며 사진을 다 찍을 수 있을 만큼 서로 가깝게 (강동·송파·광진·하남 안에서).
-출발지에서 30분 넘게 걸리거나 갈아타야 하는 먼 곳은 넣지 말 것. 강동구·송파구 동쪽·하남 미사 정도까지만. 광화문·종로·왕십리·강남·광진 깊숙이는 멀다.
+출발지에서 30분 넘게 걸리는 먼 곳은 넣지 말 것(대학은 40분, 한 번 환승까지). 강동구·송파구·하남 미사 정도까지만, 대학은 건국대·세종대·한양대 정도까지. 광화문·종로·강남은 멀다.
 반드시 지도에 실제로 있는 장소만, 지도 검색에 바로 나오는 정식 이름으로. 확실하지 않은 곳은 넣지 말 것.
 작은 동네 놀이터 수준의 공원보다는 이름 있는 공원·유적·하천·도서관·대학처럼 체험학습으로 인정받을 만한 곳.`;
 
@@ -53,9 +54,9 @@ const SCHEMA = {
 };
 
 const INSTRUCTIONS = `고등학생의 개인 교외체험학습 장소를 고른다. 실제로 있고 지금 갈 수 있는 서울·수도권의 공개된 장소만.
-- first: 1차(5일) 장소 정확히 5곳, second: 2차(4일) 장소 정확히 4곳. 하루에 한 곳씩 순서대로.
-- 두 회차에 같은 장소가 있으면 안 되고, 한 회차 안에서도 겹치면 안 된다. 같은 유적·공원·캠퍼스의 일부이거나 바로 붙어 있어 사실상 같은 곳(예: 암사동 유적과 암사역사공원, 올림픽공원과 그 안의 박물관)도 겹친 것으로 보고 9곳 모두 확실히 다른 곳으로.
-- 한 회차에 산(kind=mountain)은 최대 1곳, 천·하천 산책로(kind=stream)는 최대 1곳.
+- first: 1차(5일)에 쓸 후보 정확히 8곳, second: 2차(4일)에 쓸 후보 정확히 7곳. 학생이 이 중 1차 5곳, 2차 4곳을 고른다. 좋은 순서대로(앞쪽 5곳·4곳만 써도 규칙에 맞게).
+- 후보 15곳 모두 서로 달라야 하고 두 회차에 같은 장소가 있으면 안 되고, 한 회차 안에서도 겹치면 안 된다. 같은 유적·공원·캠퍼스의 일부이거나 바로 붙어 있어 사실상 같은 곳(예: 암사동 유적과 암사역사공원, 올림픽공원과 그 안의 박물관)도 겹친 것으로 보고 9곳 모두 확실히 다른 곳으로.
+- 한 회차 후보에 천·하천 산책로(kind=stream)는 최대 2곳(실제로 쓰는 건 1곳).
 - 고덕평생학습관은 공사 중이라 절대 넣지 말 것.
 - 체험학습으로 인정받기 좋은 곳(역사, 자연, 대학 탐방, 문화·예술, 과학)으로. 놀이공원·쇼핑몰·카페만 가는 곳은 피할 것.
 - 이름은 지도에서 바로 찾을 수 있는 정식 이름으로 짧게. kind는 장소 종류.
@@ -114,15 +115,31 @@ export async function POST(req) {
   };
   try {
     let out = await go(INSTRUCTIONS, input);
-    let picks = { 1: clean(out.first).slice(0, 5), 2: clean(out.second).slice(0, 4) };
+    // candidates, and the picks: the first that fit the rules
+    const choose = (o) => {
+      const cands = { 1: clean(o.first).slice(0, 8), 2: clean(o.second).slice(0, 7) };
+      const seen = new Set(cands[1].map((p) => p.name));
+      cands[2] = cands[2].filter((p) => !seen.has(p.name));
+      const take = (list, n) => {
+        const out = [];
+        for (const p of list) {
+          if (out.length >= n) break;
+          if (p.kind === 'stream' && out.some((q) => q.kind === 'stream')) continue;
+          out.push(p);
+        }
+        return out;
+      };
+      return { cands, picks: { 1: take(cands[1], 5), 2: take(cands[2], 4) } };
+    };
+    let { cands, picks } = choose(out);
     let issues = problems(picks);
     if (issues.length) {
       // one more go, told what was wrong
       out = await ask(MODEL(), `${INSTRUCTIONS}\n이전 답의 문제: ${issues.join(' / ')} 이 문제를 고쳐서 다시. 바꾸지 않는 곳의 how는 그대로 둘 것.`, { ...input, previous: out }, SCHEMA, AbortSignal.timeout(30000), 'low');
-      picks = { 1: clean(out.first).slice(0, 5), 2: clean(out.second).slice(0, 4) };
+      ({ cands, picks } = choose(out));
       issues = problems(picks);
     }
-    return NextResponse.json({ picks, issues, home: start });
+    return NextResponse.json({ picks, cands, issues, home: start });
   } catch (e) {
     return NextResponse.json({ error: `추천에 실패했어요: ${e.message.slice(0, 120)}` }, { status: 502 });
   }

@@ -101,3 +101,5 @@ body:has(.rp-page) { background:#0B0B0C }
 @media (max-width:620px) { .rp-modes { grid-template-columns:1fr } }
 .rp-how { display:block; font-size:12.5px; font-weight:500; color:var(--r-acc); margin-top:2px }
 .rp-modes { grid-template-columns:repeat(2, 1fr) }
+.rp-both { width:100%; margin-bottom:14px }
+.rp-tight { margin:0 0 12px }

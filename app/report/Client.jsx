@@ -16,13 +16,6 @@ import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
  */
 
 const KEEP = 'pc-report';
-// how the AI picks places for the student
-const PICK_MODES = [
-  ['transit', '교통 편한 곳', '집에서 버스·지하철로 갈아타기 없이 금방'],
-  ['easy', '날먹 코스', '무료·예약 없음·금방 둘러보고 인증샷 찍기 좋은 곳'],
-  ['near', '집 근처', '집에서 가장 가까운 곳부터'],
-  ['cluster', '한 동네 몰아서', '회차마다 서로 붙어 있어서 이동이 편한 곳'],
-];
 const blank = { name: '', grade: '3', cls: '', num: '', address: '', phone: '', parent: '', interest: '' };
 const blankText = { plan: '', study: '', experience: '' };
 
@@ -37,8 +30,9 @@ export default function Client() {
   const [dates, setDates] = useState({ 1: { applied: ROUNDS[1].applied, reported: ROUNDS[1].reported }, 2: { applied: ROUNDS[2].applied, reported: ROUNDS[2].reported } });
   const [round, setRound] = useState(1);
   const [custom, setCustom] = useState('');
-  const [busy, setBusy] = useState(null);
-  const [pickMode, setPickMode] = useState('transit');
+  const [busy, setBusy] = useState(new Set()); // what is running: 'pick', 1, 2
+  const start = (k) => setBusy((b) => new Set(b).add(k));
+  const done = (k) => setBusy((b) => { const n = new Set(b); n.delete(k); return n; });
   const [note, setNote] = useState(null);
   const ready = useRef(false);
 
@@ -92,22 +86,22 @@ export default function Client() {
   async function aiPick() {
     if (!me.address.trim()) { setNote('AI가 집 근처를 알 수 있게 내 정보에 주소를 먼저 넣어 주세요.'); return; }
     if ((picks[1].length || picks[2].length) && !window.confirm('지금 고른 장소를 AI 추천으로 바꿀까요?')) return;
-    setBusy('pick'); setNote(null);
+    start('pick'); setNote(null);
     try {
       const res = await fetch('/api/report/pick', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ start: startPoint(me.address), mode: pickMode, interest: me.interest }),
+        body: JSON.stringify({ start: startPoint(me.address), interest: me.interest }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || '추천에 실패했어요');
       setPicks(j.picks);
       setTexts({ 1: blankText, 2: blankText }); // the texts were written for the old places
       if (j.issues?.length) setNote(`AI 추천에 손볼 곳이 있어요: ${j.issues[0]}`);
-    } catch (e) { setNote(e.message); } finally { setBusy(null); }
+    } catch (e) { setNote(e.message); } finally { done('pick'); }
   }
 
   async function write(r) {
-    setBusy(r); setNote(null);
+    start(r); setNote(null);
     try {
       const res = await fetch('/api/report/write', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -116,7 +110,7 @@ export default function Client() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || '작성에 실패했어요');
       setTexts((t) => ({ ...t, [r]: { plan: j.plan.join('\n'), study: j.study, experience: j.experience } }));
-    } catch (e) { setNote(e.message); } finally { setBusy(null); }
+    } catch (e) { setNote(`${ROUNDS[r].label}: ${e.message}`); } finally { done(r); }
   }
 
   const missing = ['name', 'cls', 'num', 'address', 'phone'].filter((k) => !String(me[k]).trim());
@@ -168,14 +162,8 @@ export default function Client() {
           <h2><small>02</small>장소</h2>
           <div className="rp-aipick">
             <b>AI가 골라 주기</b>
-            <div className="rp-modes" role="radiogroup" aria-label="고르는 방식">
-              {PICK_MODES.map(([k, label, desc]) => (
-                <button key={k} role="radio" aria-checked={pickMode === k} onClick={() => setPickMode(k)}>
-                  <span>{label}</span><small>{desc}</small>
-                </button>
-              ))}
-            </div>
-            <button className="rp-ai" onClick={aiPick} disabled={busy !== null}>{busy === 'pick' ? '고르는 중…' : '1차·2차 장소 다 골라 주기'}</button>
+            <p className="rp-hint rp-tight">무료·예약 없음·금방 둘러보기, 버스·지하철로 갈아타기 없이, 집에서 가깝고 한 회차 장소끼리 붙어 있는 곳을 한꺼번에 따져서 골라요. 먼 곳은 빼요.</p>
+            <button className="rp-ai" onClick={aiPick} disabled={busy.has('pick') || busy.has(1) || busy.has(2)}>{busy.has('pick') ? '고르는 중…' : '날먹 장소로 1차·2차 다 골라 주기'}</button>
             <p className="rp-hint">길찾기를 위해 주소에서 동·호수만 빼고(도로명·아파트 이름까지) 보내요{startPoint(me.address) ? `: ${startPoint(me.address)}` : ''}. 장소마다 집에서 가는 길도 같이 찾아 줘요. 1분쯤 걸려요.</p>
           </div>
           <div className="rp-tabs" role="tablist">
@@ -230,12 +218,16 @@ export default function Client() {
 
         <section className="rp-sec">
           <h2><small>03</small>내용</h2>
+          <button className="rp-ai rp-both" onClick={() => { write(1); write(2); }}
+                  disabled={busy.size > 0 || picks[1].length !== ROUNDS[1].days.length || picks[2].length !== ROUNDS[2].days.length}>
+            {busy.has(1) || busy.has(2) ? '1차·2차 쓰는 중…' : '1차·2차 동시에 AI로 쓰기'}
+          </button>
           {[1, 2].map((r) => (
             <div key={r} className="rp-round">
               <div className="rp-round-head">
                 <h3>{ROUNDS[r].label} <span>{ROUNDS[r].days[0]} ~ {ROUNDS[r].days.at(-1)}</span></h3>
-                <button className="rp-ai" onClick={() => write(r)} disabled={busy !== null || picks[r].length !== ROUNDS[r].days.length}>
-                  {busy === r ? '쓰는 중…' : texts[r].plan ? 'AI로 다시 쓰기' : 'AI로 쓰기'}
+                <button className="rp-ai" onClick={() => write(r)} disabled={busy.has(r) || busy.has('pick') || picks[r].length !== ROUNDS[r].days.length}>
+                  {busy.has(r) ? '쓰는 중…' : texts[r].plan ? 'AI로 다시 쓰기' : 'AI로 쓰기'}
                 </button>
               </div>
               {picks[r].length !== ROUNDS[r].days.length && <p className="rp-hint">장소 {ROUNDS[r].days.length}곳을 먼저 골라 주세요.</p>}

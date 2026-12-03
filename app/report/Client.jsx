@@ -1,0 +1,300 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind } from '@/lib/report/places';
+import { fits, sizeToFit, SMALL_1, SMALL_2 } from '@/lib/report/fit';
+import { fillSection, fillForm, headerXml } from '@/lib/report/hwpx';
+import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
+
+/**
+ * 개인 교외체험학습 서류: the school's application and report forms for both
+ * rounds, filled in. The student enters their details once, picks the places
+ * for each round (the school's rules checked as they go), has the texts
+ * written (and can edit them), sees each form drawn as it will print, and
+ * downloads one .hwpx per round with both pages. Details stay on this device;
+ * only the places go to the server, to write the texts.
+ */
+
+const KEEP = 'pc-report';
+const blank = { name: '', grade: '3', cls: '', num: '', address: '', phone: '', parent: '', interest: '' };
+const blankText = { plan: '', study: '', experience: '' };
+
+const load = () => {
+  try { return JSON.parse(localStorage.getItem(KEEP) ?? 'null'); } catch { return null; }
+};
+
+export default function Client() {
+  const [me, setMe] = useState(blank);
+  const [picks, setPicks] = useState({ 1: [], 2: [] });
+  const [texts, setTexts] = useState({ 1: blankText, 2: blankText });
+  const [dates, setDates] = useState({ 1: { applied: ROUNDS[1].applied, reported: ROUNDS[1].reported }, 2: { applied: ROUNDS[2].applied, reported: ROUNDS[2].reported } });
+  const [round, setRound] = useState(1);
+  const [custom, setCustom] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [note, setNote] = useState(null);
+  const ready = useRef(false);
+
+  useEffect(() => {
+    const k = load();
+    if (k) {
+      if (k.me) setMe({ ...blank, ...k.me });
+      if (k.picks) setPicks(k.picks);
+      if (k.texts) setTexts(k.texts);
+      if (k.dates) setDates(k.dates);
+    }
+    ready.current = true;
+  }, []);
+  useEffect(() => {
+    if (!ready.current) return;
+    try { localStorage.setItem(KEEP, JSON.stringify({ me, picks, texts, dates })); } catch { /* private mode */ }
+  }, [me, picks, texts, dates]);
+
+  const issues = problems(picks);
+  const other = round === 1 ? 2 : 1;
+  const list = picks[round];
+  const need = ROUNDS[round].days.length;
+  const usedElsewhere = new Set(picks[other].map((p) => p.name));
+  const hasKind = (k) => list.some((p) => p.kind === k);
+
+  function add(place) {
+    setNote(null);
+    if (isBanned(place.name)) { setNote(`${place.name}은 공사 중이라 갈 수 없어요.`); return; }
+    if (list.some((p) => p.name === place.name)) { setPicks((ps) => ({ ...ps, [round]: list.filter((p) => p.name !== place.name) })); return; }
+    if (usedElsewhere.has(place.name)) { setNote(`${place.name}은 ${ROUNDS[other].label}에 이미 있어요. 1차와 2차 장소는 겹치면 안 돼요.`); return; }
+    if (list.length >= need) { setNote(`${ROUNDS[round].label}는 ${need}곳까지예요. 하나를 빼고 넣어 주세요.`); return; }
+    if ((place.kind === 'mountain' || place.kind === 'stream') && hasKind(place.kind)) {
+      setNote(`${KINDS[place.kind]}은 한 번에 한 곳만 돼요.`); return;
+    }
+    setPicks((ps) => ({ ...ps, [round]: [...list, place] }));
+  }
+  function addCustom() {
+    const name = custom.trim();
+    if (!name) return;
+    add({ name, kind: guessKind(name) });
+    setCustom('');
+  }
+  const move = (i, d) => setPicks((ps) => {
+    const l = [...ps[round]];
+    const j = i + d;
+    if (j < 0 || j >= l.length) return ps;
+    [l[i], l[j]] = [l[j], l[i]];
+    return { ...ps, [round]: l };
+  });
+
+  async function write(r) {
+    setBusy(r); setNote(null);
+    try {
+      const res = await fetch('/api/report/write', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ round: r, places: picks[r], otherPlaces: picks[r === 1 ? 2 : 1], interest: me.interest }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || '작성에 실패했어요');
+      setTexts((t) => ({ ...t, [r]: { plan: j.plan.join('\n'), study: j.study, experience: j.experience } }));
+    } catch (e) { setNote(e.message); } finally { setBusy(null); }
+  }
+
+  const missing = ['name', 'cls', 'num', 'address', 'phone'].filter((k) => !String(me[k]).trim());
+  const formData = (r) => ({
+    ...me, places: picks[r], plan: texts[r].plan.split('\n'), study: texts[r].study, experience: texts[r].experience,
+    applied: dates[r].applied, reported: dates[r].reported,
+  });
+  const canBuild = (r) => !missing.length && picks[r].length === ROUNDS[r].days.length && texts[r].plan && texts[r].study && texts[r].experience
+    && !problems(picks).some((m) => m.startsWith(ROUNDS[r].label) || !/^[12]차/.test(m));
+
+  function download(r) {
+    const bytes = fillForm(r, formData(r));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/hwp+zip' }));
+    a.download = `${ROUNDS[r].label}_체험학습_신청서·보고서_${me.grade}${String(me.cls).padStart(2, '0')}${String(me.num).padStart(2, '0')}_${me.name}.hwpx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  const set = (k) => (e) => setMe((m) => ({ ...m, [k]: e.target.value }));
+  const addrFit = !me.address || (sizeToFit(me.address, 'address1', SMALL_1) && sizeToFit(me.address, 'address2', SMALL_2));
+
+  return (
+    <div className="rp-page">
+      <main className="rp">
+        <h1>체험학습 서류</h1>
+        <p className="rp-sub">개인 교외체험학습 신청서와 결과보고서를 학교 양식(.hwpx) 그대로 채워 드려요. 1차와 2차 각각, 한 파일에 신청서·보고서 두 장이 들어가요.</p>
+
+        <section className="rp-sec">
+          <h2><small>01</small>내 정보</h2>
+          <div className="rp-grid">
+            <label>이름<input value={me.name} onChange={set('name')} placeholder="홍길동" /></label>
+            <label className="rp-short">학년<input value={me.grade} onChange={set('grade')} inputMode="numeric" /></label>
+            <label className="rp-short">반<input value={me.cls} onChange={set('cls')} inputMode="numeric" placeholder="3" /></label>
+            <label className="rp-short">번호<input value={me.num} onChange={set('num')} inputMode="numeric" placeholder="12" /></label>
+            <label className="rp-wide">주소<input value={me.address} onChange={set('address')} placeholder="서울특별시 강동구 …" /></label>
+            <label>전화번호<input value={me.phone} onChange={set('phone')} inputMode="tel" placeholder="010-0000-0000" /></label>
+            <label>보호자 이름 <em>선택</em><input value={me.parent} onChange={set('parent')} placeholder="서명란 옆에 들어가요" /></label>
+            <label className="rp-wide">관심 분야 <em>선택 · 글 쓸 때 참고해요</em><input value={me.interest} onChange={set('interest')} placeholder="예: 건축, 간호, 체육교육" /></label>
+          </div>
+          {!addrFit && <p className="rp-warn">주소가 너무 길어서 양식 칸에 다 안 들어가요. 조금 줄여 주세요.</p>}
+          <p className="rp-hint">입력한 정보는 이 기기에만 저장돼요. 서버에는 장소만 보내요.</p>
+        </section>
+
+        <section className="rp-sec">
+          <h2><small>02</small>장소</h2>
+          <div className="rp-tabs" role="tablist">
+            {[1, 2].map((r) => (
+              <button key={r} role="tab" aria-selected={round === r} onClick={() => setRound(r)}>
+                {ROUNDS[r].label} <span>{picks[r].length}/{ROUNDS[r].days.length}</span>
+              </button>
+            ))}
+          </div>
+          <ol className="rp-days">
+            {ROUNDS[round].days.map((d, i) => (
+              <li key={d}>
+                <b>{d}</b>
+                {list[i] ? (
+                  <span className="rp-day">
+                    <span>{list[i].name}<i>{KINDS[list[i].kind]}</i></span>
+                    <span className="rp-day-act">
+                      <button onClick={() => move(i, -1)} aria-label="위로" disabled={i === 0}>↑</button>
+                      <button onClick={() => move(i, 1)} aria-label="아래로" disabled={i === list.length - 1}>↓</button>
+                      <button onClick={() => add(list[i])} aria-label="빼기">✕</button>
+                    </span>
+                  </span>
+                ) : <span className="rp-empty">아래에서 고르세요</span>}
+              </li>
+            ))}
+          </ol>
+          {Object.entries(KINDS).filter(([k]) => k !== 'other').map(([k, label]) => (
+            <div key={k} className="rp-kind">
+              <span>{label}{(k === 'mountain' || k === 'stream') && <em> · 한 곳만</em>}</span>
+              <div className="rp-chips">
+                {PLACES.filter((p) => p.kind === k).map((p) => {
+                  const on = list.some((x) => x.name === p.name);
+                  const off = !on && (usedElsewhere.has(p.name) || ((k === 'mountain' || k === 'stream') && hasKind(k)) || list.length >= need);
+                  return (
+                    <button key={p.name} className="rp-chip" aria-pressed={on} data-off={off || undefined} onClick={() => add(p)}
+                            title={usedElsewhere.has(p.name) ? `${ROUNDS[other].label}에서 골랐어요` : undefined}>
+                      {p.name}{usedElsewhere.has(p.name) && <i>{ROUNDS[other].label}</i>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <div className="rp-custom">
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addCustom()} placeholder="목록에 없는 곳 직접 넣기 (예: 롯데월드, 하남 스타필드)" />
+            <button onClick={addCustom}>넣기</button>
+          </div>
+          {note && <p className="rp-warn">{note}</p>}
+          {issues.length > 0 && <ul className="rp-issues">{issues.map((m) => <li key={m}>{m}</li>)}</ul>}
+          <p className="rp-hint">고덕평생학습관은 공사 중이라 안 돼요. 1차와 2차 장소는 모두 달라야 하고, 한 번에 산 한 곳·천 한 곳까지만 돼요.</p>
+        </section>
+
+        <section className="rp-sec">
+          <h2><small>03</small>내용</h2>
+          {[1, 2].map((r) => (
+            <div key={r} className="rp-round">
+              <div className="rp-round-head">
+                <h3>{ROUNDS[r].label} <span>{ROUNDS[r].days[0]} ~ {ROUNDS[r].days.at(-1)}</span></h3>
+                <button className="rp-ai" onClick={() => write(r)} disabled={busy !== null || picks[r].length !== ROUNDS[r].days.length}>
+                  {busy === r ? '쓰는 중…' : texts[r].plan ? 'AI로 다시 쓰기' : 'AI로 쓰기'}
+                </button>
+              </div>
+              {picks[r].length !== ROUNDS[r].days.length && <p className="rp-hint">장소 {ROUNDS[r].days.length}곳을 먼저 골라 주세요.</p>}
+              {texts[r].plan && (
+                <>
+                  <Field label="신청서 · 학습 계획" cell="plan" value={texts[r].plan} rows={7} onChange={(v) => setTexts((t) => ({ ...t, [r]: { ...t[r], plan: v } }))} />
+                  <div className="rp-two">
+                    <Field label="보고서 · 필수적인 학습(과제 학습)" cell="study" value={texts[r].study} rows={6} onChange={(v) => setTexts((t) => ({ ...t, [r]: { ...t[r], study: v } }))} />
+                    <Field label="보고서 · 체험적인 학습" cell="experience" value={texts[r].experience} rows={6} onChange={(v) => setTexts((t) => ({ ...t, [r]: { ...t[r], experience: v } }))} />
+                  </div>
+                  <div className="rp-dates">
+                    <DateField label="신청서 날짜" value={dates[r].applied} onChange={(v) => setDates((d) => ({ ...d, [r]: { ...d[r], applied: v } }))} />
+                    <DateField label="보고서 날짜" value={dates[r].reported} onChange={(v) => setDates((d) => ({ ...d, [r]: { ...d[r], reported: v } }))} />
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </section>
+
+        <section className="rp-sec">
+          <h2><small>04</small>미리보기 · 저장</h2>
+          {missing.length > 0 && <p className="rp-warn">내 정보에서 {missing.map((k) => ({ name: '이름', cls: '반', num: '번호', address: '주소', phone: '전화번호' })[k]).join(', ')}을(를) 채워 주세요.</p>}
+          {[1, 2].map((r) => (
+            <div key={r} className="rp-round">
+              <div className="rp-round-head">
+                <h3>{ROUNDS[r].label} 신청서 · 결과보고서</h3>
+                <button className="rp-save" onClick={() => download(r)} disabled={!canBuild(r)}>.hwpx 저장</button>
+              </div>
+              {canBuild(r) ? <Preview round={r} data={formData(r)} /> : <p className="rp-hint">정보, 장소, 내용을 다 채우면 여기 양식이 그대로 보여요.</p>}
+            </div>
+          ))}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function Field({ label, cell, value, rows, onChange }) {
+  const f = fits(value, cell);
+  return (
+    <label className="rp-field">
+      <span>{label}<b data-over={!f.ok || undefined}>{f.lines}/{f.max}줄</b></span>
+      <textarea rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
+      {!f.ok && <em>칸을 넘쳐요. {f.lines - f.max}줄만큼 줄여 주세요.</em>}
+    </label>
+  );
+}
+
+function DateField({ label, value, onChange }) {
+  return (
+    <label className="rp-date">{label}
+      <span>
+        <input value={value[0]} inputMode="numeric" onChange={(e) => onChange([Number(e.target.value) || value[0], value[1]])} />월
+        <input value={value[1]} inputMode="numeric" onChange={(e) => onChange([value[0], Number(e.target.value) || value[1]])} />일
+      </span>
+    </label>
+  );
+}
+
+/** The two pages as they will print, any cell that runs over marked red. */
+function Preview({ round, data }) {
+  const box = useRef(null);
+  const [width, setWidth] = useState(0);
+  const [over, setOver] = useState([]);
+  const header = useMemo(() => headerXml(), []);
+  const pages = useMemo(() => {
+    try { return formHtml(fillSection(round, data), header, 1); } catch { return []; }
+  }, [round, JSON.stringify(data), header]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    document.fonts?.ready.then(() => {
+      el.querySelectorAll('.hc.over').forEach((c) => c.classList.remove('over'));
+      const bad = overflowing(el);
+      bad.forEach((c) => c.classList.add('over'));
+      setOver(bad.map((c) => c.textContent.slice(0, 12)));
+    });
+  }, [pages, width]);
+
+  const scale = width ? Math.min(1, width / (47610 * (96 / 7200))) : 1;
+  return (
+    <div className="rp-preview" ref={box}>
+      <style>{FORM_CSS}</style>
+      {over.length > 0 && <p className="rp-warn">빨간 칸은 글이 넘쳐요. 위에서 줄여 주세요.</p>}
+      {pages.map((p, i) => (
+        <div key={i} className="rp-pagewrap" style={{ height: `calc(${scale} * ${p.match(/height:([\d.]+)px/)[1]}px + 16px)` }}>
+          <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }} dangerouslySetInnerHTML={{ __html: p }} />
+        </div>
+      ))}
+    </div>
+  );
+}

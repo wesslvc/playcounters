@@ -11,17 +11,17 @@ import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
  * rounds, filled in. The student enters their details once, picks the places
  * for each round (the school's rules checked as they go), has the texts
  * written (and can edit them), sees each form drawn as it will print, and
- * downloads one .hwpx per round with both pages. Details stay on this device;
- * only the places go to the server, to write the texts.
+ * downloads one .hwpx per round with both pages. Nothing entered is kept
+ * anywhere: not on the server, not in the browser (a reload starts afresh).
+ * Only the places (and, to find routes, the home address without its unit)
+ * are sent, to have the texts and the picks written.
  */
 
-const KEEP = 'pc-report';
-const blank = { name: '', grade: '3', cls: '', num: '', address: '', phone: '', parent: '', interest: '' };
+const blank = { name: '', grade: '3', cls: '', num: '', address: '', phone: '', parent: '' };
+// where the trips start when no home address is given: the school
+const SCHOOL = '서울특별시 강동구 동남로 968 광문고등학교';
 const blankText = { plan: '', study: '', experience: '' };
 
-const load = () => {
-  try { return JSON.parse(localStorage.getItem(KEEP) ?? 'null'); } catch { return null; }
-};
 
 export default function Client() {
   const [me, setMe] = useState(blank);
@@ -34,22 +34,6 @@ export default function Client() {
   const start = (k) => setBusy((b) => new Set(b).add(k));
   const done = (k) => setBusy((b) => { const n = new Set(b); n.delete(k); return n; });
   const [note, setNote] = useState(null);
-  const ready = useRef(false);
-
-  useEffect(() => {
-    const k = load();
-    if (k) {
-      if (k.me) setMe({ ...blank, ...k.me });
-      if (k.picks) setPicks(k.picks);
-      if (k.texts) setTexts(k.texts);
-      if (k.dates) setDates(k.dates);
-    }
-    ready.current = true;
-  }, []);
-  useEffect(() => {
-    if (!ready.current) return;
-    try { localStorage.setItem(KEEP, JSON.stringify({ me, picks, texts, dates })); } catch { /* private mode */ }
-  }, [me, picks, texts, dates]);
 
   const issues = problems(picks);
   const other = round === 1 ? 2 : 1;
@@ -83,14 +67,16 @@ export default function Client() {
     return { ...ps, [round]: l };
   });
 
+  // trips start from home when given, else from school
+  const from = startPoint(me.address) || SCHOOL;
+
   async function aiPick() {
-    if (!me.address.trim()) { setNote('AI가 집 근처를 알 수 있게 내 정보에 주소를 먼저 넣어 주세요.'); return; }
     if ((picks[1].length || picks[2].length) && !window.confirm('지금 고른 장소를 AI 추천으로 바꿀까요?')) return;
     start('pick'); setNote(null);
     try {
       const res = await fetch('/api/report/pick', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ start: startPoint(me.address), interest: me.interest }),
+        body: JSON.stringify({ start: from }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || '추천에 실패했어요');
@@ -105,7 +91,7 @@ export default function Client() {
     try {
       const res = await fetch('/api/report/write', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ round: r, places: picks[r], otherPlaces: picks[r === 1 ? 2 : 1], interest: me.interest }),
+        body: JSON.stringify({ round: r, places: picks[r], otherPlaces: picks[r === 1 ? 2 : 1] }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || '작성에 실패했어요');
@@ -113,7 +99,7 @@ export default function Client() {
     } catch (e) { setNote(`${ROUNDS[r].label}: ${e.message}`); } finally { done(r); }
   }
 
-  const missing = ['name', 'cls', 'num', 'address', 'phone'].filter((k) => !String(me[k]).trim());
+  const missing = ['name', 'cls', 'num', 'phone'].filter((k) => !String(me[k]).trim());
   const formData = (r) => ({
     ...me, places: picks[r], plan: texts[r].plan.split('\n'), study: texts[r].study, experience: texts[r].experience,
     applied: dates[r].applied, reported: dates[r].reported,
@@ -140,22 +126,22 @@ export default function Client() {
     <div className="rp-page">
       <main className="rp">
         <h1>체험학습 서류</h1>
+        <p className="rp-banner">여기에는 입력한 정보가 그 어떠한 것도 저장되지 않습니다. 새로고침하면 처음부터예요.</p>
         <p className="rp-sub">개인 교외체험학습 신청서와 결과보고서를 학교 양식(.hwpx) 그대로 채워 드려요. 1차와 2차 각각, 한 파일에 신청서·보고서 두 장이 들어가요.</p>
 
         <section className="rp-sec">
           <h2><small>01</small>내 정보</h2>
           <div className="rp-grid">
-            <label>이름<input value={me.name} onChange={set('name')} placeholder="홍길동" /></label>
+            <label>이름<input value={me.name} onChange={set('name')} placeholder="원은성" /></label>
             <label className="rp-short">학년<input value={me.grade} onChange={set('grade')} inputMode="numeric" /></label>
-            <label className="rp-short">반<input value={me.cls} onChange={set('cls')} inputMode="numeric" placeholder="3" /></label>
-            <label className="rp-short">번호<input value={me.num} onChange={set('num')} inputMode="numeric" placeholder="12" /></label>
-            <label className="rp-wide">주소<input value={me.address} onChange={set('address')} placeholder="서울특별시 강동구 …" /></label>
+            <label className="rp-short">반<input value={me.cls} onChange={set('cls')} inputMode="numeric" placeholder="1" /></label>
+            <label className="rp-short">번호<input value={me.num} onChange={set('num')} inputMode="numeric" placeholder="14" /></label>
+            <label className="rp-wide"><span>집 주소 <em>선택 · 안 쓰면 학교(광문고)에서 출발하는 걸로 장소를 골라요</em></span><input value={me.address} onChange={set('address')} placeholder="서울특별시 강동구 고덕로 333 고덕아르테온 105동 1203호" /></label>
             <label>전화번호<input value={me.phone} onChange={set('phone')} inputMode="tel" placeholder="010-0000-0000" /></label>
-            <label>보호자 이름 <em>선택</em><input value={me.parent} onChange={set('parent')} placeholder="서명란 옆에 들어가요" /></label>
-            <label className="rp-wide">관심 분야 <em>선택 · 글 쓸 때 참고해요</em><input value={me.interest} onChange={set('interest')} placeholder="예: 건축, 간호, 체육교육" /></label>
+            <label><span>보호자 이름 <em>선택</em></span><input value={me.parent} onChange={set('parent')} placeholder="서명란 옆에 들어가요" /></label>
           </div>
           {!addrFit && <p className="rp-warn">주소가 너무 길어서 양식 칸에 다 안 들어가요. 조금 줄여 주세요.</p>}
-          <p className="rp-hint">입력한 정보는 이 기기에만 저장돼요. 서버에는 장소만 보내요.</p>
+          <p className="rp-hint">예: 30114 원은성 → 학년 3, 반 1, 번호 14, 이름 원은성. 주소를 비워 두면 서류의 주소 칸도 비어요.</p>
         </section>
 
         <section className="rp-sec">
@@ -164,7 +150,7 @@ export default function Client() {
             <b>AI가 골라 주기</b>
             <p className="rp-hint rp-tight">무료·예약 없음·금방 둘러보기, 버스·지하철로 갈아타기 없이, 집에서 가깝고 한 회차 장소끼리 붙어 있는 곳을 한꺼번에 따져서 골라요. 먼 곳은 빼요.</p>
             <button className="rp-ai" onClick={aiPick} disabled={busy.has('pick') || busy.has(1) || busy.has(2)}>{busy.has('pick') ? '고르는 중…' : '날먹 장소로 1차·2차 다 골라 주기'}</button>
-            <p className="rp-hint">길찾기를 위해 주소에서 동·호수만 빼고(도로명·아파트 이름까지) 보내요{startPoint(me.address) ? `: ${startPoint(me.address)}` : ''}. 장소마다 집에서 가는 길도 같이 찾아 줘요. 1분쯤 걸려요.</p>
+            <p className="rp-hint">출발: {from}{me.address.trim() ? ' (길찾기를 위해 동·호수만 빼고 보내요)' : ' (집 주소를 넣으면 집에서 출발해요)'}. 장소마다 가는 길도 같이 찾아 줘요. 1분쯤 걸려요.</p>
           </div>
           <div className="rp-tabs" role="tablist">
             {[1, 2].map((r) => (

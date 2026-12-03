@@ -95,7 +95,6 @@ export async function POST(req) {
     home_area: home,
     school: '서울 강동구 고덕동 광문고등학교',
     way: WAY,
-    interest: String(body.interest || '').slice(0, 80) || null,
     avoid: (body.avoid || []).map((n) => String(n).slice(0, 30)).slice(0, 20),
   };
   // routes looked up on the web; when that is slow or fails, the model's own knowledge

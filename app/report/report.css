@@ -87,3 +87,15 @@ body:has(.rp-page) { background:#0B0B0C }
   .rp-grid .rp-wide { grid-column:span 3 }
   .rp-two { grid-template-columns:1fr }
 }
+
+.rp-aipick { border:1px solid var(--r-line); border-radius:16px; padding:16px; margin-bottom:18px; background:var(--r-surface) }
+.rp-aipick > b { display:block; font-size:15px; margin-bottom:10px }
+.rp-modes { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px }
+.rp-modes button { text-align:left; padding:11px 12px; border-radius:12px; border:1px solid var(--r-line); background:var(--r-bg); color:var(--r-ink); cursor:pointer; display:flex; flex-direction:column; gap:4px }
+.rp-modes button span { font-size:15px; font-weight:700 }
+.rp-modes button small { font-size:12.5px; line-height:1.4; color:var(--r-ink-3) }
+.rp-modes button[aria-checked="true"] { border-color:var(--r-acc); box-shadow:inset 0 0 0 1px var(--r-acc) }
+.rp-modes button[aria-checked="true"] span { color:var(--r-acc) }
+.rp-aipick .rp-ai { width:100% }
+.rp-why { display:block; font-size:12.5px; font-weight:400; color:var(--r-ink-3); margin-top:2px }
+@media (max-width:620px) { .rp-modes { grid-template-columns:1fr } }

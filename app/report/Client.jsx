@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind } from '@/lib/report/places';
+import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind, homeArea } from '@/lib/report/places';
 import { fits, sizeToFit, SMALL_1, SMALL_2 } from '@/lib/report/fit';
 import { fillSection, fillForm, headerXml } from '@/lib/report/hwpx';
 import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
@@ -16,6 +16,12 @@ import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
  */
 
 const KEEP = 'pc-report';
+// how the AI picks places for the student
+const PICK_MODES = [
+  ['easy', '날먹 코스', '무료·예약 없음·금방 둘러보고 인증샷 찍기 좋은 곳'],
+  ['near', '집 근처', '집에서 가장 가까운 곳부터'],
+  ['cluster', '한 동네 몰아서', '회차마다 서로 붙어 있어서 이동이 편한 곳'],
+];
 const blank = { name: '', grade: '3', cls: '', num: '', address: '', phone: '', parent: '', interest: '' };
 const blankText = { plan: '', study: '', experience: '' };
 
@@ -31,6 +37,7 @@ export default function Client() {
   const [round, setRound] = useState(1);
   const [custom, setCustom] = useState('');
   const [busy, setBusy] = useState(null);
+  const [pickMode, setPickMode] = useState('easy');
   const [note, setNote] = useState(null);
   const ready = useRef(false);
 
@@ -80,6 +87,23 @@ export default function Client() {
     [l[i], l[j]] = [l[j], l[i]];
     return { ...ps, [round]: l };
   });
+
+  async function aiPick() {
+    if (!me.address.trim()) { setNote('AI가 집 근처를 알 수 있게 내 정보에 주소를 먼저 넣어 주세요.'); return; }
+    if ((picks[1].length || picks[2].length) && !window.confirm('지금 고른 장소를 AI 추천으로 바꿀까요?')) return;
+    setBusy('pick'); setNote(null);
+    try {
+      const res = await fetch('/api/report/pick', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ area: homeArea(me.address), mode: pickMode, interest: me.interest }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || '추천에 실패했어요');
+      setPicks(j.picks);
+      setTexts({ 1: blankText, 2: blankText }); // the texts were written for the old places
+      if (j.issues?.length) setNote(`AI 추천에 손볼 곳이 있어요: ${j.issues[0]}`);
+    } catch (e) { setNote(e.message); } finally { setBusy(null); }
+  }
 
   async function write(r) {
     setBusy(r); setNote(null);
@@ -141,6 +165,18 @@ export default function Client() {
 
         <section className="rp-sec">
           <h2><small>02</small>장소</h2>
+          <div className="rp-aipick">
+            <b>AI가 골라 주기</b>
+            <div className="rp-modes" role="radiogroup" aria-label="고르는 방식">
+              {PICK_MODES.map(([k, label, desc]) => (
+                <button key={k} role="radio" aria-checked={pickMode === k} onClick={() => setPickMode(k)}>
+                  <span>{label}</span><small>{desc}</small>
+                </button>
+              ))}
+            </div>
+            <button className="rp-ai" onClick={aiPick} disabled={busy !== null}>{busy === 'pick' ? '고르는 중…' : '1차·2차 장소 다 골라 주기'}</button>
+            <p className="rp-hint">주소 중 구·동(또는 도로 이름)만 보내서 집 근처를 찾아요. 고른 뒤에도 아래에서 바꿀 수 있어요.</p>
+          </div>
           <div className="rp-tabs" role="tablist">
             {[1, 2].map((r) => (
               <button key={r} role="tab" aria-selected={round === r} onClick={() => setRound(r)}>
@@ -154,7 +190,7 @@ export default function Client() {
                 <b>{d}</b>
                 {list[i] ? (
                   <span className="rp-day">
-                    <span>{list[i].name}<i>{KINDS[list[i].kind]}</i></span>
+                    <span>{list[i].name}<i>{KINDS[list[i].kind]}</i>{list[i].why && <small className="rp-why">{list[i].why}</small>}</span>
                     <span className="rp-day-act">
                       <button onClick={() => move(i, -1)} aria-label="위로" disabled={i === 0}>↑</button>
                       <button onClick={() => move(i, 1)} aria-label="아래로" disabled={i === list.length - 1}>↓</button>

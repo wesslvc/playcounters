@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db } from '@/lib/db';
 import { ask } from '@/lib/openai';
-import { KINDS, problems, isBanned, homeArea, startPoint } from '@/lib/report/places';
+import { KINDS, PLACES, problems, isBanned, homeArea, startPoint } from '@/lib/report/places';
 
 /**
  * Picks the places for both rounds: five for the first, four for the second,
@@ -32,8 +32,10 @@ const WAY = `"날먹"이 되는 곳. 아래를 모두 함께 따져 가장 편�
 7) 산·등산로·언덕처럼 올라가야 하는 곳은 절대 넣지 말 것(kind=mountain 금지). 평지로 걷는 곳만.
 8) 대학 캠퍼스도 좋다(정문 앞 인증 사진). 단 위 거리 조건 안에서.
 9) 지하철역이나 버스정류장에서 걸어서 10분 안. 한참 걸어 들어가야 하는 큰 공원 안쪽이나 외진 곳은 빼기.
-6) 한 회차 장소들을 하루 안에 다 돌며 사진을 다 찍을 수 있을 만큼 서로 가깝게 (강동·송파·광진·하남 안에서).
-출발지에서 30분 넘게 걸리는 먼 곳은 넣지 말 것(대학은 40분, 한 번 환승까지). 강동구·송파구·하남 미사 정도까지만, 대학은 건국대·세종대·한양대 정도까지. 광화문·종로·강남은 멀다.
+6) 한 회차 장소들을 하루 안에 다 돌며 사진을 다 찍을 수 있을 만큼 서로 가깝게. 특히 역 하나에 내려서 걸어서 여러 곳을 찍을 수 있는 묶음(예: 광화문역 - 광화문광장·경복궁·청계천·서울역사박물관, 올림픽공원역 - 올림픽공원·한성백제박물관·몽촌토성·한국체대, 종로3가역 - 탑골공원·종묘·창덕궁)을 적극적으로 써서, 한 회차를 1~2개 역으로 끝낼 수 있게.
+10) 5호선 한 번에 가는 곳(고덕·상일동에서 광화문까지, 둔촌동·올림픽공원·방이, 강일·미사·하남) 우선.
+11) station: 그곳에서 가장 가까운 지하철역 이름.
+5호선으로 한 번에 가는 곳은 광화문까지 괜찮다(최대 50분). 그 밖에는 30분 안, 한 번 환승까지. 강남·서초·마포 쪽은 멀다.
 반드시 지도에 실제로 있는 장소만, 지도 검색에 바로 나오는 정식 이름으로. 확실하지 않은 곳은 넣지 말 것.
 작은 동네 놀이터 수준의 공원보다는 이름 있는 공원·유적·하천·도서관·대학처럼 체험학습으로 인정받을 만한 곳.`;
 
@@ -42,9 +44,10 @@ const SCHEMA = {
   properties: Object.fromEntries(['first', 'second'].map((k) => [k, {
     type: 'array',
     items: {
-      type: 'object', additionalProperties: false, required: ['name', 'kind', 'why', 'how'],
+      type: 'object', additionalProperties: false, required: ['name', 'kind', 'why', 'how', 'station'],
       properties: {
         name: { type: 'string' },
+        station: { type: 'string' },
         kind: { type: 'string', enum: Object.keys(KINDS) },
         why: { type: 'string' },
         how: { type: 'string' },
@@ -55,7 +58,7 @@ const SCHEMA = {
 
 const INSTRUCTIONS = `고등학생의 개인 교외체험학습 장소를 고른다. 실제로 있고 지금 갈 수 있는 서울·수도권의 공개된 장소만.
 - first: 1차(5일)에 쓸 후보 정확히 8곳, second: 2차(4일)에 쓸 후보 정확히 7곳. 학생이 이 중 1차 5곳, 2차 4곳을 고른다. 좋은 순서대로(앞쪽 5곳·4곳만 써도 규칙에 맞게).
-- 후보 15곳 모두 서로 달라야 하고 두 회차에 같은 장소가 있으면 안 되고, 한 회차 안에서도 겹치면 안 된다. 같은 유적·공원·캠퍼스의 일부이거나 바로 붙어 있어 사실상 같은 곳(예: 암사동 유적과 암사역사공원, 올림픽공원과 그 안의 박물관)도 겹친 것으로 보고 9곳 모두 확실히 다른 곳으로.
+- 후보 15곳 모두 서로 달라야 하고 두 회차에 같은 장소가 있으면 안 되고, 한 회차 안에서도 겹치면 안 된다. 같은 장소를 이름만 바꾼 것(예: 암사동 유적과 암사역사공원)도 겹친 것. 같은 공원 안이라도 이름이 따로 있는 시설(올림픽공원과 한성백제박물관)은 다른 곳으로 쳐도 된다.
 - 한 회차 후보에 천·하천 산책로(kind=stream)는 최대 2곳(실제로 쓰는 건 1곳).
 - 고덕평생학습관은 공사 중이라 절대 넣지 말 것.
 - 체험학습으로 인정받기 좋은 곳(역사, 자연, 대학 탐방, 문화·예술, 과학)으로. 놀이공원·쇼핑몰·카페만 가는 곳은 피할 것.
@@ -85,6 +88,7 @@ const clean = (list) => (list || []).map((p) => ({
   kind: KINDS[p.kind] ? p.kind : 'other',
   why: String(p.why || '').trim().slice(0, 60),
   how: String(p.how || '').trim().slice(0, 60),
+  station: String(p.station || '').trim().slice(0, 20),
 })).filter((p) => p.name && !isBanned(p.name) && p.kind !== 'mountain');
 
 export async function POST(req) {
@@ -102,6 +106,7 @@ export async function POST(req) {
     start, // where each trip starts: the road address and the building, no unit
     home_area: home,
     school: '서울 강동구 고덕동 광문고등학교',
+    known_easy_places: PLACES.filter((p) => p.station).map((p) => `${p.name}(${p.station})`),
     way: WAY,
     avoid: (body.avoid || []).map((n) => String(n).slice(0, 30)).slice(0, 20),
   };

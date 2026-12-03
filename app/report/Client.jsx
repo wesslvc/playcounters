@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind, startPoint, homeArea } from '@/lib/report/places';
+import { ROUNDS, KINDS, PLACES, CLUSTERS, problems, isBanned, guessKind, startPoint, homeArea } from '@/lib/report/places';
 import { fits, sizeToFit, SMALL_1, SMALL_2 } from '@/lib/report/fit';
 import { fillSection, fillForm, headerXml } from '@/lib/report/hwpx';
 import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
@@ -170,7 +170,7 @@ export default function Client() {
                 const on = list.some((x) => x.name === p.name);
                 return (
                   <button key={p.name} className="rp-cand" aria-pressed={on} onClick={() => add(p)}>
-                    <b>{on ? '✓ ' : '+ '}{p.name}<i>{KINDS[p.kind]}</i></b>
+                    <b>{on ? '✓ ' : '+ '}{p.name}<i>{KINDS[p.kind]}{p.station ? ` · ${p.station}` : ''}</i></b>
                     {p.how && <small className="rp-how">🚌 {p.how}</small>}
                     {p.why && <small className="rp-why">{p.why}</small>}
                   </button>
@@ -212,6 +212,25 @@ export default function Client() {
               </div>
             </div>
           ))}
+          <details className="rp-clusters">
+            <summary>한 역에서 여러 곳 찍기 ({CLUSTERS.length}개 역)</summary>
+            <p className="rp-hint rp-tight">역 하나에 내려서 걸어서 여러 곳을 찍을 수 있어요. 하루에 몰아서 찍기 좋아요.</p>
+            {CLUSTERS.map(([st, ps]) => (
+              <div key={st} className="rp-kind">
+                <span>{st}</span>
+                <div className="rp-chips">
+                  {ps.map((p) => {
+                    const on = list.some((x) => x.name === p.name);
+                    return (
+                      <button key={p.name} className="rp-chip" aria-pressed={on} data-off={(!on && (usedElsewhere.has(p.name) || list.length >= need)) || undefined} onClick={() => add(p)}>
+                        {p.name}{usedElsewhere.has(p.name) && <i>{ROUNDS[other].label}</i>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </details>
           <div className="rp-custom">
             <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addCustom()} placeholder="목록에 없는 곳 직접 넣기 (예: 롯데월드, 하남 스타필드)" />
             <button onClick={addCustom}>넣기</button>

@@ -112,3 +112,6 @@ body:has(.rp-page) { background:#0B0B0C }
 .rp-cand[aria-pressed="true"] { border-color:var(--r-acc); box-shadow:inset 0 0 0 1px var(--r-acc) }
 .rp-cand[aria-pressed="true"] b { color:var(--r-acc) }
 @media (max-width:620px) { .rp-cands { grid-template-columns:1fr } }
+.rp-clusters { margin:14px 0 4px; border:1px solid var(--r-line); border-radius:14px; padding:12px 14px }
+.rp-clusters summary { cursor:pointer; font-size:15px; font-weight:700 }
+.rp-clusters[open] summary { margin-bottom:8px }

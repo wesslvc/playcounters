@@ -115,3 +115,6 @@ body:has(.rp-page) { background:#0B0B0C }
 .rp-clusters { margin:14px 0 4px; border:1px solid var(--r-line); border-radius:14px; padding:12px 14px }
 .rp-clusters summary { cursor:pointer; font-size:15px; font-weight:700 }
 .rp-clusters[open] summary { margin-bottom:8px }
+.rp-prefs { display:flex; flex-direction:column; gap:8px; margin-bottom:14px }
+.rp-prefs > span { font-size:13px; font-weight:700; color:var(--r-ink-2); margin-top:4px }
+.rp-prefs > span em { font-weight:500 }

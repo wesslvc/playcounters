@@ -66,7 +66,7 @@ const INSTRUCTIONS = `고등학생의 개인 교외체험학습 장소를 고른
 - why: 이 학생에게 왜 좋은지 한 줄(25자 이내). 거리나 이동을 말할 때는 학생이 사는 동네 기준.
 - how: 출발지(start)에서 그곳까지 가는 대중교통 길 한 줄(30자 이내). 가까운 정류장·역 이름, 버스 번호나 지하철 노선, 대략 걸리는 시간. 예: "고덕역 5호선→광화문역, 약 40분", "3318번 버스 15분". 걸어갈 수 있으면 "걸어서 10분".
 - 웹 검색으로 출발지 근처 정류장·역과 노선을 확인하고, 확인되지 않는 버스 번호는 지어내지 말고 지하철 노선이나 "버스 1번 환승"처럼 쓸 것.
-- 고르는 방식(way)을 가장 중요하게 따른다.`;
+- 고르는 방식(way)을 가장 중요하게 따르고, 학생의 취향(likes: 좋아하는 종류를 더 많이), 범위(range), 역 몰기(one_station)를 반영한다. likes가 비었으면 골고루.`;
 
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -106,6 +106,10 @@ export async function POST(req) {
     start, // where each trip starts: the road address and the building, no unit
     home_area: home,
     school: '서울 강동구 고덕동 광문고등학교',
+    // what the student likes, how far they will go, and whether to keep a day to one station
+    likes: (body.likes || []).map((k) => KINDS[k]).filter(Boolean),
+    range: body.range === 'far' ? '5호선으로 한 번에 가는 곳이면 광화문까지 가도 된다' : '강동구·하남 미사·송파 동쪽 동네 안에서만. 광화문·종로·동대문·왕십리는 넣지 말 것',
+    one_station: body.oneStation !== false ? '한 회차를 역 1~2개로 몰아서' : '역은 상관없이',
     known_easy_places: PLACES.filter((p) => p.station).map((p) => `${p.name}(${p.station})`),
     way: WAY,
     avoid: (body.avoid || []).map((n) => String(n).slice(0, 30)).slice(0, 20),

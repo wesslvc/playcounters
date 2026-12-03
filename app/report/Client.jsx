@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind, homeArea } from '@/lib/report/places';
+import { ROUNDS, KINDS, PLACES, problems, isBanned, guessKind, startPoint } from '@/lib/report/places';
 import { fits, sizeToFit, SMALL_1, SMALL_2 } from '@/lib/report/fit';
 import { fillSection, fillForm, headerXml } from '@/lib/report/hwpx';
 import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
@@ -18,6 +18,7 @@ import { formHtml, overflowing, FORM_CSS } from '@/lib/report/preview';
 const KEEP = 'pc-report';
 // how the AI picks places for the student
 const PICK_MODES = [
+  ['transit', '교통 편한 곳', '집에서 버스·지하철로 갈아타기 없이 금방'],
   ['easy', '날먹 코스', '무료·예약 없음·금방 둘러보고 인증샷 찍기 좋은 곳'],
   ['near', '집 근처', '집에서 가장 가까운 곳부터'],
   ['cluster', '한 동네 몰아서', '회차마다 서로 붙어 있어서 이동이 편한 곳'],
@@ -37,7 +38,7 @@ export default function Client() {
   const [round, setRound] = useState(1);
   const [custom, setCustom] = useState('');
   const [busy, setBusy] = useState(null);
-  const [pickMode, setPickMode] = useState('easy');
+  const [pickMode, setPickMode] = useState('transit');
   const [note, setNote] = useState(null);
   const ready = useRef(false);
 
@@ -95,7 +96,7 @@ export default function Client() {
     try {
       const res = await fetch('/api/report/pick', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ area: homeArea(me.address), mode: pickMode, interest: me.interest }),
+        body: JSON.stringify({ start: startPoint(me.address), mode: pickMode, interest: me.interest }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || '추천에 실패했어요');
@@ -175,7 +176,7 @@ export default function Client() {
               ))}
             </div>
             <button className="rp-ai" onClick={aiPick} disabled={busy !== null}>{busy === 'pick' ? '고르는 중…' : '1차·2차 장소 다 골라 주기'}</button>
-            <p className="rp-hint">주소 중 구·동(또는 도로 이름)만 보내서 집 근처를 찾아요. 고른 뒤에도 아래에서 바꿀 수 있어요.</p>
+            <p className="rp-hint">길찾기를 위해 주소에서 동·호수만 빼고(도로명·아파트 이름까지) 보내요{startPoint(me.address) ? `: ${startPoint(me.address)}` : ''}. 장소마다 집에서 가는 길도 같이 찾아 줘요. 1분쯤 걸려요.</p>
           </div>
           <div className="rp-tabs" role="tablist">
             {[1, 2].map((r) => (
@@ -190,7 +191,7 @@ export default function Client() {
                 <b>{d}</b>
                 {list[i] ? (
                   <span className="rp-day">
-                    <span>{list[i].name}<i>{KINDS[list[i].kind]}</i>{list[i].why && <small className="rp-why">{list[i].why}</small>}</span>
+                    <span>{list[i].name}<i>{KINDS[list[i].kind]}</i>{list[i].why && <small className="rp-why">{list[i].why}</small>}{list[i].how && <small className="rp-how">🚌 {list[i].how}</small>}</span>
                     <span className="rp-day-act">
                       <button onClick={() => move(i, -1)} aria-label="위로" disabled={i === 0}>↑</button>
                       <button onClick={() => move(i, 1)} aria-label="아래로" disabled={i === list.length - 1}>↓</button>

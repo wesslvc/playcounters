@@ -101,7 +101,7 @@ export default function Personal() {
   useEffect(() => {
     photos.forEach((ph, i) => {
       const c = canvases.current[i];
-      if (c) drawPersonal(c, ph.img, { ...linesOf(ph), name, place, no: i + 1, makerLogo: makers[files[i]] ?? null }, logo, T);
+      if (c) drawPersonal(c, ph.img, { ...linesOf(ph), name, place, makerLogo: makers[files[i]] ?? null }, logo, T);
     });
   });
 

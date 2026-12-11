@@ -553,10 +553,10 @@ export function drawCompare(canvas, edits, info, logos) {
 
 /**
  * The personal frame: one person's own photo, set like a signed print. Above
- * the photo a running head (the name and "PHOTOGRAPHS" on the left, the
- * print's number and year on the right); crop marks at the photo's corners;
+ * the photo a running head (the name and "PHOTOGRAPHS" on the left, when it
+ * was taken on the right); crop marks at the photo's corners;
  * under it the owner's mark and name in italic, where (in the magpie's warm
- * throat colour) and when, and on the right the camera, its model and the
+ * throat colour), and on the right the camera, its model and the
  * settings; at the foot a small copyright line. The accents are the mark's
  * own colours: the wing's blue-grey and the throat's warm grey.
  */
@@ -638,9 +638,8 @@ function personal(canvas, img, info, logo, set) {
   const ho = { size: U * 0.86, weight: 500, color: P.head, track: U * 0.34 };
   const nw = text(ctx, (info.name || '').toUpperCase(), left, hy, { ...ho, color: C.ink, weight: 600 });
   text(ctx, '—  PHOTOGRAPHS', left + nw + U * 1.0, hy, ho);
-  const no = info.no ? `No. ${String(info.no).padStart(2, '0')}` : '';
-  const yw = text(ctx, year, right, hy, { ...ho, align: 'right' });
-  if (no) text(ctx, no, right - yw - U * 1.6, hy, { ...ho, color: P.warm, align: 'right' });
+  // when it was taken, at the head's right
+  if (info.taken) text(ctx, info.taken, right, hy, { ...ho, color: P.warm, track: U * 0.2, align: 'right' });
 
   // the bar: mark, the name in italic, where and when; the camera on the right
   const barTop = ph.y + ph.h;
@@ -649,24 +648,12 @@ function personal(canvas, img, info, logo, set) {
   mark(ctx, logo, info.name, left, cy, s);
   const tx = left + s + U * 1.2;
   const nameO = { size: U * 2.7 * (set.name.scale ?? 1), weight: set.name.weight, style: set.name.style, font: set.name.font };
-  const hasSub = info.place || info.taken;
-  const nameW = text(ctx, info.name, tx, hasSub ? cy - U * 1.0 : cy, nameO);
+  // where, under the name (the date is in the head)
+  const nameW = text(ctx, info.name, tx, info.place ? cy - U * 1.0 : cy, nameO);
   let subW = 0;
-  if (hasSub) {
-    const room = (right - tx) * 0.55;
+  if (info.place) {
     const po = { size: U * 1.05 * (set.scale ?? 1), weight: 500, color: P.warm, track: U * 0.05 };
-    const dO = { size: U * 1.0 * (set.scale ?? 1), weight: 500, color: C.soft, track: U * 0.05 };
-    const sy = cy + U * 1.55;
-    if (info.place) subW = text(ctx, fit(ctx, info.place, room, po), tx, sy, po);
-    if (info.taken) {
-      if (subW) {
-        // a short blue-grey rule between the place and the date
-        ctx.fillStyle = P.wing;
-        ctx.fillRect(tx + subW + U * 0.9, sy - Math.max(1, U * 0.04), U * 1.4, Math.max(2, U * 0.08));
-        subW += U * 3.2;
-      }
-      subW += text(ctx, info.taken, tx + subW, sy, dO);
-    }
+    subW = text(ctx, fit(ctx, info.place, (right - tx) * 0.55, po), tx, cy + U * 1.55, po);
   }
   const end = tx + Math.max(nameW, subW);
   camera(ctx, right, cy, info, right - end - U * 3, true);

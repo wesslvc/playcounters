@@ -551,26 +551,46 @@ export function drawCompare(canvas, edits, info, logos) {
 }
 
 /**
- * The personal frame: one person's own photo, without 필름곳간's film strip.
- * A plain black print border, even on three sides, and a bar under the photo:
- * on the left the owner's mark and name, with where and when under it; on
- * the right the camera, its model and the settings. Same type and the same
- * canvas rules as the group frame.
+ * The personal frame: one person's own photo, set like a signed print. Above
+ * the photo a running head (the name and "PHOTOGRAPHS" on the left, the
+ * print's number and year on the right); crop marks at the photo's corners;
+ * under it the owner's mark and name in italic, where (in the magpie's warm
+ * throat colour) and when, and on the right the camera, its model and the
+ * settings; at the foot a small copyright line. The accents are the mark's
+ * own colours: the wing's blue-grey and the throat's warm grey.
  */
+const P = { wing: '#7F95A8', warm: '#D9CDBB', tick: '#4A4743', head: '#6E6A64' };
+const HEAD = U * 6.4; // the running head above the photo
+const SIDE = U * 3.6; // the border at the sides
+const FOOT = U * 13.5; // the bar under the photo, with the copyright line
+
 export function personalLayout(img) {
-  const m = Math.round(U * 3); // the border on the sides and the top
-  const bar = Math.round(U * 11);
   const aspect = img.naturalHeight / img.naturalWidth;
-  let pw = W - m * 2;
+  let pw = W - SIDE * 2;
   let ph = pw * aspect;
-  let h = m + ph + bar;
+  let h = HEAD + ph + FOOT;
   const maxH = Math.round(W * 1.25);
   const minH = Math.round(W / 1.91);
-  if (h > maxH) { ph = maxH - m - bar; pw = ph / aspect; h = maxH; }
+  if (h > maxH) { ph = maxH - HEAD - FOOT; pw = ph / aspect; h = maxH; }
   h = Math.max(minH, Math.round(h));
   const px = (W - pw) / 2;
-  const py = m + (h - m - bar - ph) / 2;
-  return { w: W, h, bar, photo: { x: px, y: py, w: pw, h: ph } };
+  const py = HEAD + (h - HEAD - FOOT - ph) / 2;
+  return { w: W, h, photo: { x: px, y: py, w: pw, h: ph } };
+}
+
+/** Printer's crop marks just outside each corner of the box. */
+function cropMarks(ctx, b) {
+  const gap = U * 0.8;
+  const len = U * 1.7;
+  const t = Math.max(2, U * 0.07);
+  ctx.fillStyle = P.tick;
+  for (const [x, sx] of [[b.x, -1], [b.x + b.w, 1]]) {
+    for (const [y, sy] of [[b.y, -1], [b.y + b.h, 1]]) {
+      // a horizontal tick off the side, a vertical one off the top or bottom
+      ctx.fillRect(sx < 0 ? x - gap - len : x + gap, y - t / 2, len, t);
+      ctx.fillRect(x - t / 2, sy < 0 ? y - gap - len : y + gap, t, len);
+    }
+  }
 }
 
 export function drawPersonal(canvas, img, info, logo) {
@@ -581,20 +601,54 @@ export function drawPersonal(canvas, img, info, logo) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, L.w, L.h);
-  ctx.drawImage(img, L.photo.x, L.photo.y, L.photo.w, L.photo.h);
+  const ph = L.photo;
+  ctx.drawImage(img, ph.x, ph.y, ph.w, ph.h);
+  cropMarks(ctx, ph);
+  const left = ph.x;
+  const right = ph.x + ph.w;
+  const year = (info.taken.match(/^\d{4}/) || [String(new Date().getFullYear())])[0];
 
-  const cy = L.photo.y + L.photo.h + L.bar / 2;
-  const x = L.photo.x;
-  // the mark, then the name over where and when
-  const s = U * 5.2;
-  mark(ctx, logo, info.name, x, cy, s);
-  const tx = x + s + U * 1.1;
-  const sub = [info.place, info.taken].filter(Boolean).join('  ·  ');
-  const no = NAME(1.12);
-  const so = { size: U * 1.0, weight: 500, color: C.soft, track: U * 0.06 };
-  const nameW = sub ? text(ctx, info.name, tx, cy - U * 0.95, no) : text(ctx, info.name, tx, cy, no);
-  const room = L.photo.x + L.photo.w - tx - U * 4;
-  const subW = sub ? text(ctx, fit(ctx, sub, room * 0.6, so), tx, cy + U * 1.35, so) : 0;
+  // the running head
+  const hy = ph.y - U * 3.9;
+  const ho = { size: U * 0.86, weight: 500, color: P.head, track: U * 0.34 };
+  const nw = text(ctx, (info.name || '').toUpperCase(), left, hy, { ...ho, color: C.ink, weight: 600 });
+  text(ctx, '—  PHOTOGRAPHS', left + nw + U * 1.0, hy, ho);
+  const no = info.no ? `No. ${String(info.no).padStart(2, '0')}` : '';
+  const yw = text(ctx, year, right, hy, { ...ho, align: 'right' });
+  if (no) text(ctx, no, right - yw - U * 1.6, hy, { ...ho, color: P.warm, align: 'right' });
+
+  // the bar: mark, the name in italic, where and when; the camera on the right
+  const barTop = ph.y + ph.h;
+  const cy = barTop + U * 6.0;
+  const s = U * 5.6;
+  mark(ctx, logo, info.name, left, cy, s);
+  const tx = left + s + U * 1.2;
+  const nameO = { size: U * 2.7, weight: 400, style: 'italic', font: DISPLAY };
+  const hasSub = info.place || info.taken;
+  const nameW = text(ctx, info.name, tx, hasSub ? cy - U * 1.0 : cy, nameO);
+  let subW = 0;
+  if (hasSub) {
+    const room = (right - tx) * 0.55;
+    const po = { size: U * 1.05, weight: 500, color: P.warm, track: U * 0.05 };
+    const dO = { size: U * 1.0, weight: 500, color: C.soft, track: U * 0.05 };
+    const sy = cy + U * 1.55;
+    if (info.place) subW = text(ctx, fit(ctx, info.place, room, po), tx, sy, po);
+    if (info.taken) {
+      if (subW) {
+        // a short blue-grey rule between the place and the date
+        ctx.fillStyle = P.wing;
+        ctx.fillRect(tx + subW + U * 0.9, sy - Math.max(1, U * 0.04), U * 1.4, Math.max(2, U * 0.08));
+        subW += U * 3.2;
+      }
+      subW += text(ctx, info.taken, tx + subW, sy, dO);
+    }
+  }
   const end = tx + Math.max(nameW, subW);
-  camera(ctx, L.photo.x + L.photo.w, cy, info, L.photo.x + L.photo.w - end - U * 3, true);
+  camera(ctx, right, cy, info, right - end - U * 3, true);
+
+  // the foot: a hairline, and the copyright under it, centred
+  const fy = L.h - U * 2.4;
+  ctx.fillStyle = C.line;
+  ctx.fillRect(left, fy - U * 1.5, ph.w, Math.max(1, U * 0.05));
+  text(ctx, `©  ${year}  ${info.name || ''}  ·  ALL RIGHTS RESERVED`.toUpperCase(), (left + right) / 2, fy, { size: U * 0.72, weight: 500, color: P.head, track: U * 0.3, align: 'center' });
 }

@@ -79,7 +79,7 @@ export default function Client() {
 
   // the frame's fonts come from the web: draw again once they have loaded
   useEffect(() => {
-    const faces = ['400 40px "Newsreader"', '500 40px "Newsreader"', '600 40px "Newsreader"', '800 40px "Nanum Myeongjo"', '400 40px "Nanum Myeongjo"', '600 40px "Wanted Sans Variable"'];
+    const faces = ['400 40px "Newsreader"', '500 40px "Newsreader"', '600 40px "Newsreader"', 'italic 400 40px "Newsreader"', '800 40px "Nanum Myeongjo"', '400 40px "Nanum Myeongjo"', '600 40px "Wanted Sans Variable"'];
     Promise.all(faces.map((f) => document.fonts?.load?.(f, 'Aa가1'))).then(() => setFontReady(true)).catch(() => setFontReady(true));
   }, []);
 

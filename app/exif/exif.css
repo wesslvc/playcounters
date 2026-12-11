@@ -97,3 +97,16 @@ body:has(.ex-page) { background:#0A0A0B }
   .ex-slot b { font-size:13px }
   .ex-choice button { height:40px; padding:0 14px; font-size:14px }
 }
+
+/* group or personal */
+.ex-mode { display:inline-flex; gap:4px; padding:4px; border-radius:999px; border:1px solid var(--x-line); background:var(--x-surface); margin:0 0 28px }
+.ex-mode button { height:38px; padding:0 18px; border-radius:999px; border:none; background:none; color:var(--x-ink-2); font:inherit; font-size:15px; font-weight:600; cursor:pointer }
+.ex-mode button[aria-checked="true"] { background:var(--x-ink); color:var(--x-bg) }
+
+/* the personal frame: my mark and name */
+.ex-me { display:grid; grid-template-columns:160px 1fr; gap:16px; align-items:start }
+.ex-me-side { display:flex; flex-direction:column; gap:10px; min-width:0 }
+.ex-me-side .ex-hint { margin:0 }
+.ex-add { aspect-ratio:auto; min-height:150px }
+.ex-del { margin-left:10px; font-weight:500 }
+@media (max-width:560px) { .ex-me { grid-template-columns:110px 1fr } }

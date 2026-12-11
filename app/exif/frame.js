@@ -549,3 +549,52 @@ export function drawCompare(canvas, edits, info, logos) {
     if (logos.channel) storehouse(ctx, logos.channel, inner.x + inner.w - markW / 2 + U * 2, y + band / 2);
   }
 }
+
+/**
+ * The personal frame: one person's own photo, without 필름곳간's film strip.
+ * A plain black print border, even on three sides, and a bar under the photo:
+ * on the left the owner's mark and name, with where and when under it; on
+ * the right the camera, its model and the settings. Same type and the same
+ * canvas rules as the group frame.
+ */
+export function personalLayout(img) {
+  const m = Math.round(U * 3); // the border on the sides and the top
+  const bar = Math.round(U * 11);
+  const aspect = img.naturalHeight / img.naturalWidth;
+  let pw = W - m * 2;
+  let ph = pw * aspect;
+  let h = m + ph + bar;
+  const maxH = Math.round(W * 1.25);
+  const minH = Math.round(W / 1.91);
+  if (h > maxH) { ph = maxH - m - bar; pw = ph / aspect; h = maxH; }
+  h = Math.max(minH, Math.round(h));
+  const px = (W - pw) / 2;
+  const py = m + (h - m - bar - ph) / 2;
+  return { w: W, h, bar, photo: { x: px, y: py, w: pw, h: ph } };
+}
+
+export function drawPersonal(canvas, img, info, logo) {
+  info = upperF(info);
+  const L = personalLayout(img);
+  canvas.width = L.w;
+  canvas.height = L.h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, L.w, L.h);
+  ctx.drawImage(img, L.photo.x, L.photo.y, L.photo.w, L.photo.h);
+
+  const cy = L.photo.y + L.photo.h + L.bar / 2;
+  const x = L.photo.x;
+  // the mark, then the name over where and when
+  const s = U * 5.2;
+  mark(ctx, logo, info.name, x, cy, s);
+  const tx = x + s + U * 1.1;
+  const sub = [info.place, info.taken].filter(Boolean).join('  ·  ');
+  const no = NAME(1.12);
+  const so = { size: U * 1.0, weight: 500, color: C.soft, track: U * 0.06 };
+  const nameW = sub ? text(ctx, info.name, tx, cy - U * 0.95, no) : text(ctx, info.name, tx, cy, no);
+  const room = L.photo.x + L.photo.w - tx - U * 4;
+  const subW = sub ? text(ctx, fit(ctx, sub, room * 0.6, so), tx, cy + U * 1.35, so) : 0;
+  const end = tx + Math.max(nameW, subW);
+  camera(ctx, L.photo.x + L.photo.w, cy, info, L.photo.x + L.photo.w - end - U * 3, true);
+}

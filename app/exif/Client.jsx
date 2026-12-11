@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readExif, caption } from './exif';
 import { drawFrame, drawCompare, makerLogoFile } from './frame';
+import Personal from './Personal';
 
 /**
  * 필름곳간: one person shoots, all three edit the same photo, and the three
@@ -56,6 +57,7 @@ export default function Client() {
   const [, setFontReady] = useState(false);
   const [note, setNote] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState('group'); // 'group': 필름곳간; 'me': my own photos
   const frames = useRef([]);
   const compare = useRef(null);
 
@@ -72,6 +74,8 @@ export default function Client() {
   useEffect(() => {
     try { localStorage.setItem(KEEP, JSON.stringify({ members })); } catch { /* private mode */ }
   }, [members]);
+  useEffect(() => { try { if (localStorage.getItem('pc-exif-mode') === 'me') setMode('me'); } catch { /* none */ } }, []);
+  const pickMode = (m) => { setMode(m); try { localStorage.setItem('pc-exif-mode', m); } catch { /* private mode */ } };
 
   // the frame's fonts come from the web: draw again once they have loaded
   useEffect(() => {
@@ -171,8 +175,15 @@ export default function Client() {
   return (
     <div className="ex-page">
     <main className="ex">
-      <h1>필름곳간<em>frame</em></h1>
-      <p className="ex-sub">한 사람이 찍고 세 사람이 보정한 사진을 한 번에 프레임에 넣어요. 사진은 이 기기 밖으로 나가지 않아요.</p>
+      <h1>{mode === 'me' ? '개인' : '필름곳간'}<em>frame</em></h1>
+      <p className="ex-sub">{mode === 'me'
+        ? '내가 찍은 사진을 내 로고와 이름, 촬영 정보를 넣은 프레임에 넣어요. 사진은 이 기기 밖으로 나가지 않아요.'
+        : '한 사람이 찍고 세 사람이 보정한 사진을 한 번에 프레임에 넣어요. 사진은 이 기기 밖으로 나가지 않아요.'}</p>
+      <div className="ex-mode" role="radiogroup" aria-label="프레임">
+        <button role="radio" aria-checked={mode === 'group'} onClick={() => pickMode('group')}>필름곳간</button>
+        <button role="radio" aria-checked={mode === 'me'} onClick={() => pickMode('me')}>개인</button>
+      </div>
+      {mode === 'me' ? <Personal /> : (<>
 
       <section className="ex-sec">
         <h2><small>01</small>멤버</h2>
@@ -246,6 +257,7 @@ export default function Client() {
           </section>
         </>
       )}
+      </>)}
     </main>
     </div>
   );

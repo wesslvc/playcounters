@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { readExif, caption } from './exif';
-import { drawPersonal, makerLogoFile } from './frame';
+import { drawPersonal, makerLogoFile, TYPE_SETS } from './frame';
 
 /**
  * The personal frame: my own photos, one frame each, with my mark and name
@@ -45,6 +45,8 @@ export default function Personal() {
   const [note, setNote] = useState(null);
   const [busy, setBusy] = useState(false);
   const [makers, setMakers] = useState({}); // maker logo file -> Image
+  const [type, setType] = useState('newsreader'); // the frame's type set
+  const [, setLoaded] = useState(0);
   const canvases = useRef([]);
 
   useEffect(() => {
@@ -52,9 +54,16 @@ export default function Personal() {
       const kept = JSON.parse(localStorage.getItem(KEEP) ?? 'null');
       if (kept?.name) setName(kept.name);
       if (kept?.logo) setCustom(kept.logo);
+      if (TYPE_SETS[kept?.type]) setType(kept.type);
     } catch { /* first visit */ }
   }, []);
-  const keep = (next) => { try { localStorage.setItem(KEEP, JSON.stringify(next)); } catch { setNote('로고가 너무 커서 이 기기에 저장하지 못했어요.'); } };
+  const keep = (next) => { try { localStorage.setItem(KEEP, JSON.stringify({ type, ...next })); } catch { setNote('로고가 너무 커서 이 기기에 저장하지 못했어요.'); } };
+  // the chosen set's fonts come from the web: draw again once they are in
+  const T = TYPE_SETS[type];
+  useEffect(() => {
+    const fams = [T.name.font, T.body, T.mono].map((f) => `${T.name.style || ''} 400 40px ${f}`);
+    Promise.all(fams.map((f) => document.fonts?.load?.(f, 'Aa1'))).finally(() => setLoaded((n) => n + 1));
+  }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadImage(custom || BUILT_IN).then(setLogo).catch(() => setLogo(null)); }, [custom]);
 
   async function addPhotos(files) {
@@ -92,7 +101,7 @@ export default function Personal() {
   useEffect(() => {
     photos.forEach((ph, i) => {
       const c = canvases.current[i];
-      if (c) drawPersonal(c, ph.img, { ...linesOf(ph), name, place, no: i + 1, makerLogo: makers[files[i]] ?? null }, logo);
+      if (c) drawPersonal(c, ph.img, { ...linesOf(ph), name, place, no: i + 1, makerLogo: makers[files[i]] ?? null }, logo, T);
     });
   });
 
@@ -159,6 +168,15 @@ export default function Personal() {
               <label>기종<input value={fill.model} onChange={set('model')} placeholder="X100V" /></label>
               <label>설정<input value={fill.settings} onChange={set('settings')} placeholder="23mm  F/2  1/250s  ISO200" /></label>
               <label>날짜<input value={fill.taken} onChange={set('taken')} placeholder="2026.11.27 14:03" /></label>
+            </div>
+            <div className="ex-type" role="radiogroup" aria-label="글씨체">
+              <span>글씨체</span>
+              {Object.entries(TYPE_SETS).map(([k, t]) => (
+                <button key={k} role="radio" aria-checked={type === k} onClick={() => { setType(k); keep({ name, logo: custom, type: k }); }}>
+                  <i style={{ fontFamily: t.name.font, fontStyle: t.name.style || 'normal', fontWeight: t.name.weight }}>{name || '1.slvc'}</i>
+                  <small style={{ fontFamily: t.body }}>{t.label}</small>
+                </button>
+              ))}
             </div>
             <p className="ex-hint">카메라·설정은 사진마다 자기 촬영 정보를 써요. 위 칸은 촬영 정보가 지워진 사진에만 들어가요. 장소는 모든 사진에 들어가고, 영어로 적으면 잘 어울려요.</p>
           </section>

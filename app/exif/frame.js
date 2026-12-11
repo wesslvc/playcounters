@@ -25,8 +25,9 @@ const U = W / 100;
 // every word on the frame is in one serif: Newsreader for Latin, Nanum
 // Myeongjo for Korean (a typed place), the way a printed photo book is set
 const DISPLAY = '"Newsreader", "Nanum Myeongjo", "Times New Roman", serif';
-const FONT = DISPLAY;
-const MONO = DISPLAY;
+// the type in use; the personal frame swaps these for its chosen set while it draws
+let FONT = DISPLAY;
+let MONO = DISPLAY;
 const NAME = (k = 1) => ({ size: U * 2.3 * k, weight: 400, font: DISPLAY });
 const SERIF = 'Georgia, "Times New Roman", Times, serif';
 const C = { bg: '#000000', ink: '#F3F1EC', soft: '#8F8B84', line: '#34312E' };
@@ -593,7 +594,31 @@ function cropMarks(ctx, b) {
   }
 }
 
-export function drawPersonal(canvas, img, info, logo) {
+/**
+ * Type sets for the personal frame: the name, everything else, and the
+ * settings. Korean (a typed place) falls back to Nanum Myeongjo or Gothic.
+ */
+const KO_SERIF = '"Nanum Myeongjo", serif';
+const KO_SANS = '"Nanum Gothic", sans-serif';
+export const TYPE_SETS = {
+  newsreader: { label: 'Newsreader', name: { font: `"Newsreader", ${KO_SERIF}`, style: 'italic', weight: 400 }, body: `"Newsreader", ${KO_SERIF}`, mono: `"Newsreader", ${KO_SERIF}` },
+  bodoni: { label: 'Bodoni + Inter', name: { font: `"Bodoni Moda", ${KO_SERIF}`, style: 'italic', weight: 400 }, body: `"Inter Tight", ${KO_SANS}`, mono: `"JetBrains Mono", ${KO_SANS}`, scale: 0.94 },
+  dmserif: { label: 'DM Serif + Inter', name: { font: `"DM Serif Display", ${KO_SERIF}`, style: 'italic', weight: 400 }, body: `"Inter Tight", ${KO_SANS}`, mono: `"JetBrains Mono", ${KO_SANS}`, scale: 0.94 },
+  playfair: { label: 'Playfair + Manrope', name: { font: `"Playfair Display", ${KO_SERIF}`, style: 'italic', weight: 400 }, body: `"Manrope", ${KO_SANS}`, mono: `"Manrope", ${KO_SANS}`, scale: 0.92 },
+  fraunces: { label: 'Fraunces + DM Mono', name: { font: `"Fraunces", ${KO_SERIF}`, style: 'italic', weight: 300 }, body: `"Fraunces", ${KO_SERIF}`, mono: `"DM Mono", ${KO_SANS}`, scale: 0.95 },
+  grotesk: { label: 'Space Grotesk', name: { font: `"Space Grotesk", ${KO_SANS}`, style: '', weight: 500 }, body: `"Space Grotesk", ${KO_SANS}`, mono: `"Space Mono", ${KO_SANS}`, scale: 0.92 },
+};
+// what the page loads for them (see page.jsx)
+export const TYPE_SETS_CSS = 'https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400&family=DM+Serif+Display:ital@1&family=Inter+Tight:wght@500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital@0;1&family=Manrope:wght@500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,300&family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&family=Space+Mono&family=Nanum+Gothic:wght@400;700&display=swap';
+
+export function drawPersonal(canvas, img, info, logo, set = TYPE_SETS.newsreader) {
+  const was = [FONT, MONO];
+  FONT = set.body;
+  MONO = set.mono;
+  try { personal(canvas, img, info, logo, set); } finally { [FONT, MONO] = was; }
+}
+
+function personal(canvas, img, info, logo, set) {
   info = upperF(info);
   const L = personalLayout(img);
   canvas.width = L.w;
@@ -623,14 +648,14 @@ export function drawPersonal(canvas, img, info, logo) {
   const s = U * 5.6;
   mark(ctx, logo, info.name, left, cy, s);
   const tx = left + s + U * 1.2;
-  const nameO = { size: U * 2.7, weight: 400, style: 'italic', font: DISPLAY };
+  const nameO = { size: U * 2.7 * (set.name.scale ?? 1), weight: set.name.weight, style: set.name.style, font: set.name.font };
   const hasSub = info.place || info.taken;
   const nameW = text(ctx, info.name, tx, hasSub ? cy - U * 1.0 : cy, nameO);
   let subW = 0;
   if (hasSub) {
     const room = (right - tx) * 0.55;
-    const po = { size: U * 1.05, weight: 500, color: P.warm, track: U * 0.05 };
-    const dO = { size: U * 1.0, weight: 500, color: C.soft, track: U * 0.05 };
+    const po = { size: U * 1.05 * (set.scale ?? 1), weight: 500, color: P.warm, track: U * 0.05 };
+    const dO = { size: U * 1.0 * (set.scale ?? 1), weight: 500, color: C.soft, track: U * 0.05 };
     const sy = cy + U * 1.55;
     if (info.place) subW = text(ctx, fit(ctx, info.place, room, po), tx, sy, po);
     if (info.taken) {

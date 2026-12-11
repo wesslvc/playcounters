@@ -560,9 +560,9 @@ export function drawCompare(canvas, edits, info, logos) {
  * own colours: the wing's blue-grey and the throat's warm grey.
  */
 const P = { wing: '#7F95A8', warm: '#D9CDBB', tick: '#4A4743', head: '#6E6A64' };
-const HEAD = U * 6.4; // the running head above the photo
-const SIDE = U * 3.6; // the border at the sides
-const FOOT = U * 13.5; // the bar under the photo, with the copyright line
+const HEAD = U * 4.4; // the running head above the photo
+const SIDE = U * 2.6; // the border at the sides
+const FOOT = U * 11.5; // the bar under the photo, with the copyright line
 
 export function personalLayout(img) {
   const aspect = img.naturalHeight / img.naturalWidth;
@@ -580,8 +580,8 @@ export function personalLayout(img) {
 
 /** Printer's crop marks just outside each corner of the box. */
 function cropMarks(ctx, b) {
-  const gap = U * 0.8;
-  const len = U * 1.7;
+  const gap = U * 0.6;
+  const len = U * 1.2;
   const t = Math.max(2, U * 0.07);
   ctx.fillStyle = P.tick;
   for (const [x, sx] of [[b.x, -1], [b.x + b.w, 1]]) {
@@ -609,7 +609,7 @@ export function drawPersonal(canvas, img, info, logo) {
   const year = (info.taken.match(/^\d{4}/) || [String(new Date().getFullYear())])[0];
 
   // the running head
-  const hy = ph.y - U * 3.9;
+  const hy = ph.y - U * 2.75;
   const ho = { size: U * 0.86, weight: 500, color: P.head, track: U * 0.34 };
   const nw = text(ctx, (info.name || '').toUpperCase(), left, hy, { ...ho, color: C.ink, weight: 600 });
   text(ctx, '—  PHOTOGRAPHS', left + nw + U * 1.0, hy, ho);
@@ -619,7 +619,7 @@ export function drawPersonal(canvas, img, info, logo) {
 
   // the bar: mark, the name in italic, where and when; the camera on the right
   const barTop = ph.y + ph.h;
-  const cy = barTop + U * 6.0;
+  const cy = barTop + U * 5.0;
   const s = U * 5.6;
   mark(ctx, logo, info.name, left, cy, s);
   const tx = left + s + U * 1.2;
@@ -647,8 +647,8 @@ export function drawPersonal(canvas, img, info, logo) {
   camera(ctx, right, cy, info, right - end - U * 3, true);
 
   // the foot: a hairline, and the copyright under it, centred
-  const fy = L.h - U * 2.4;
+  const fy = L.h - U * 1.8;
   ctx.fillStyle = C.line;
-  ctx.fillRect(left, fy - U * 1.5, ph.w, Math.max(1, U * 0.05));
+  ctx.fillRect(left, fy - U * 1.4, ph.w, Math.max(1, U * 0.05));
   text(ctx, `©  ${year}  ${info.name || ''}  ·  ALL RIGHTS RESERVED`.toUpperCase(), (left + right) / 2, fy, { size: U * 0.72, weight: 500, color: P.head, track: U * 0.3, align: 'center' });
 }

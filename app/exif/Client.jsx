@@ -147,7 +147,9 @@ export default function Client() {
       const c = frames.current[e.k];
       if (c) drawFrame(c, e.img, { ...base, editor: e.name, own: e.k === shooter, frame: `${e.k + 1}A` }, { shooter: logos[shooter], editor: e.logo });
     });
-    if (compare.current && ready.length >= 2) drawCompare(compare.current, ready, base, { shooter: logos[shooter], channel: channelLogo });
+    // the shooter's edit leads (the biggest place), the others after it in member order
+    const lead = [...ready].sort((x, y) => (y.k === shooter) - (x.k === shooter));
+    if (compare.current && ready.length >= 2) drawCompare(compare.current, lead, base, { shooter: logos[shooter], channel: channelLogo });
   });
 
   async function saveAll() {

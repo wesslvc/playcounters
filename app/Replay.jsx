@@ -321,7 +321,11 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
     new: L(data.debuts.top),
     outro: L(tracks.slice(0, 5)),
   };
+  // in an order where one card's songs carry into the next
+  const ORDER = ['intro', 'song', 'songs', 'months', 'tower', 'artist', 'artists', 'albums', 'platform', 'new', 'outro'];
+  slides.sort((x, y) => (ORDER.indexOf(x.key) + 100) % 100 - (ORDER.indexOf(y.key) + 100) % 100);
   for (const sl of slides) {
+    sl.about = sl.key === 'song';
     if (shows[sl.key]) sl.songs = shows[sl.key];
     else sl.keep = true;
   }

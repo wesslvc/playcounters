@@ -842,7 +842,14 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       records: L([data.first, data.last].map(byKey)),
       outro: L(tracks.slice(0, 5)),
     };
+    // in an order where one card's songs carry into the next: the top song,
+    // the race with number two, the months, the season, the artists, the
+    // habits, the new, the records
+    const ORDER = ['intro', 'song', 'songs', 'chase', 'twelve', 'months', 'tower', 'tower-a', 'bump', 'artist', 'artists', 'taste', 'albums', 'days', 'clock', 'platform', 'trail', 'new'];
+    const rank = (k) => { const i = ORDER.indexOf(k); return i >= 0 ? i : k === 'outro' ? 99 : k === 'records' ? 98 : 50; };
+    slides.sort((x, y) => rank(x.key) - rank(y.key));
     for (const sl of slides) {
+      sl.about = ['song', 'chase'].includes(sl.key) || (sl.key.startsWith('rec-') && Boolean(sl.song?.track));
       if (sl.key.startsWith('rec-')) {
         const c = recs.find((x) => `rec-${x.def.key}` === sl.key);
         sl.songs = L(c.mine.map((f) => (f.h.track ? byKey(f.h) ?? f.h : byArtist(f.h).slice(0, 3))));

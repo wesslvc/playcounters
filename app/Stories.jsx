@@ -28,7 +28,7 @@ export const useStoryClock = () => useContext(StoryClock);
  * `keep`: a card with nothing to match, which keeps what's playing. Sound can
  * be turned off; the choice is kept.
  *
- * slides: [{ key, bg?, photo?, chapter?, dur?, song?, songs?, keep?, node }]. `photo` fills the card
+ * slides: [{ key, bg?, photo?, chapter?, dur?, song?, songs?, keep?, about?, node }]. `photo` fills the card
  * sharp (an artist's picture, say); `bg` is blurred behind. With chapters, the bars at the
  * top count the cards of the current chapter, and the chapters are listed
  * above the card to jump between.
@@ -115,8 +115,8 @@ function useStorySound(slides, at, open) {
   // as the card showing is one it belongs to, and only a card it doesn't
   // belong to brings in one of its own — crossfaded, never cut. After
   // MAX_PLAY seconds a song gives way to another the card shows. A card
-  // with `keep` (nothing to match) keeps whatever is playing. A card about one
-  // song (its `song`) brings that one in. Each song plays once.
+  // with `keep` (nothing to match) keeps whatever is playing. A card that is
+  // `about` one song (its `song`) brings that one in. Each song plays once.
   const slidesRef = useRef(slides);
   slidesRef.current = slides;
   const heard = useRef(new Map()); // song key -> { pos, done, from }; done once it has played
@@ -229,9 +229,9 @@ function useStorySound(slides, at, open) {
   };
 
   // a card the playing song doesn't belong to brings in one of its own
-  // (a card about one song — its `song` — brings that one in if it's still unheard)
+  // (a card about one song — `about`, its `song` — brings that one in if it's still unheard)
   const slide = slides[at];
-  const lead = songKey(slide?.song);
+  const lead = slide?.about ? songKey(slide.song) : '';
   const belongs = !slide || slide.keep
     || (lead && fresh(lead) ? lead === current.current : listOf(slide).some((x) => songKey(x) === current.current));
   useEffect(() => {

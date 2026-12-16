@@ -1656,7 +1656,7 @@ form.panel .btn + .btn { margin-left:8px }
 }
 .story-stage:focus-visible { box-shadow:0 0 0 3px var(--ink-3) }
 .story-bg { position:absolute; inset:-80px; z-index:-2; background-size:cover; background-position:center;
-  filter:blur(56px) saturate(1.5) brightness(.75); opacity:.9; animation:fade .5s ease-out }
+  filter:blur(56px) saturate(1.5) brightness(.75); opacity:.9; animation:fade 1s ease-out }
 .story-stage::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.15) 30%, rgba(0,0,0,.55)) }
 .story-bars { position:absolute; top:12px; left:14px; right:14px; display:flex; gap:3px; z-index:2 }
 .story-bars i { flex:1; height:2.5px; border-radius:2px; background:rgba(255,255,255,.28); overflow:hidden }
@@ -1666,8 +1666,8 @@ form.panel .btn + .btn { margin-left:8px }
 .story-n { font-size:11.5px; opacity:.55; font-variant-numeric:tabular-nums }
 .story-play { display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; cursor:pointer }
 .story-play svg { width:13px; height:13px }
-.story-body { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; animation:story-in .35s cubic-bezier(.2,.7,.2,1) }
-@keyframes story-in { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
+.story-body { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; animation:story-in .7s cubic-bezier(.2,.7,.2,1) both }
+@keyframes story-in { from { opacity:0; transform:translateY(14px) scale(.985); filter:blur(6px) } 60% { filter:blur(0) } to { opacity:1; transform:none; filter:none } }
 .story-nav { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; flex:none }
 .story-nav:disabled { opacity:.3; cursor:default }
 .story-nav svg { width:18px; height:18px }
@@ -1819,7 +1819,7 @@ form.panel .btn + .btn { margin-left:8px }
 .tower-foot { font-size:10.5px; opacity:.45; margin:8px 4px 0 }
 
 /* a card whose picture is the whole card */
-.story-photo { position:absolute; inset:0; z-index:-2; background-size:cover; background-position:center 25%; animation:fade .5s ease-out }
+.story-photo { position:absolute; inset:0; z-index:-2; background-size:cover; background-position:center 25%; animation:fade .9s ease-out }
 .story-photo::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,.15) 50%, rgba(0,0,0,.88) 82%) }
 .st-mosaic { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto; gap:6px; margin-top:16px }
 .st-mosaic button { position:relative; padding:0; border:0; border-radius:12px; overflow:hidden; background:#222; color:#fff; cursor:pointer; aspect-ratio:1 }

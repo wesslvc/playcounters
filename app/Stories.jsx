@@ -86,8 +86,11 @@ const setLevel = (audio, v) => { if (audio._gain) { audio._gain.gain.cancelSched
 const level = (audio) => (audio._gain ? audio._gain.gain.value : audio.volume);
 
 const VOL = 0.85;
-const XFADE = 2200; // the old song fades out over this
-const FADE_IN = 700; // the new one is up almost at once, with the card
+// a change of song: the old one eases out, a breath of quiet, the new one eases in
+const FADE_OUT = 1000;
+const GAP = 250;
+const FADE_IN = 1400;
+const XFADE = FADE_OUT + GAP; // how early before a preview ends the change starts
 // no song runs on longer than this: the next one comes in
 const MAX_PLAY = 22;
 const warmed = new Map();
@@ -126,6 +129,7 @@ function useStorySound(slides, at, open) {
   const heard = useRef(new Map()); // song key -> { pos, done, from }; done once it has played
   const current = useRef(null); // key of the song playing
   const startedAt = useRef(0);
+  const swap = useRef(null); // the change of song under way
   const switching = useRef(false);
   const atRef = useRef(at);
   atRef.current = at;
@@ -184,7 +188,7 @@ function useStorySound(slides, at, open) {
 
   const onRef = useRef(on);
   onRef.current = on;
-  // crossfade into `song`, from where it was left if it was cut short before
+  // change to `song`: the one playing eases out, then this one eases in
   const playSong = (song, then) => {
     const k = songKey(song);
     switching.current = true;
@@ -201,16 +205,26 @@ function useStorySound(slides, at, open) {
       const h = heard.current.get(k) ?? { pos: 0, done: false };
       h.from = h.pos;
       heard.current.set(k, h);
+      const token = {};
+      swap.current = token;
       next.src = p.url;
       setLevel(next, 0);
       const seek = () => { try { next.currentTime = h.pos; } catch { /* not loaded yet */ } };
       if (h.pos) { if (next.readyState >= 1) seek(); else next.addEventListener('loadedmetadata', seek, { once: true }); }
       // named as in the listening history (집에 돌아가는 길 stays itself), not as the catalog spells it
-      setNow({ artist: song.track ? song.artist : p.artist, track: song.track ?? p.track });
-      start(next).then(() => {
-        fade(next, VOL, FADE_IN);
-        if (!playing.paused) fade(playing, 0, XFADE).then((done) => { if (done) playing.pause(); });
-      }).catch(() => setBlocked(true)).finally(() => { switching.current = false; });
+      const name = { artist: song.track ? song.artist : p.artist, track: song.track ?? p.track };
+      const come = () => {
+        if (swap.current !== token) return; // another change took over
+        setNow(name);
+        start(next).then(() => fade(next, VOL, FADE_IN))
+          .catch(() => setBlocked(true)).finally(() => { switching.current = false; });
+      };
+      if (!playing.paused && level(playing) > 0.02) {
+        fade(playing, 0, FADE_OUT).then(() => {
+          if (swap.current === token) playing.pause();
+          setTimeout(come, GAP);
+        });
+      } else come();
       then?.(true);
     });
   };

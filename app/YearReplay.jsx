@@ -334,6 +334,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     AWARD_GROUPS.forEach((g, gi) => g.items.forEach((def) => {
       const list = book[def.key];
       if (!Array.isArray(list) || def.roster || def.split) return;
+      // the count milestones (100 → 1000, after 1000...) read flat in a story
+      if (g.key === 'club' || g.key === 'club100' || /^artist_fastest_\d+$/.test(def.key)) return;
       list.forEach((h, rank) => {
         const at = String(h.reached_at ?? h.to ?? h.from ?? '');
         if (at >= lo && at < hi) out.push({ def, group: g, h, rank: rank + 1, order: gi });

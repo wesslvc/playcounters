@@ -568,7 +568,7 @@ export default function Detail({ target, source, estimate, onClose }) {
   const best = data?.daily?.length
     ? data.daily.reduce((a, b) => (Number(b.plays) > Number(a.plays) ? b : a)) : null;
   const hours = s ? s.minutes / 60 : 0;
-  const est = Boolean(data?.estimate && s?.yt) ? '≈' : '';
+  const est = '';
   // its championship line for the hero: wins and points across every Grand Prix
   const champ = (() => {
     const list = target.track ? career?.drivers : career?.constructors;

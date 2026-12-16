@@ -143,7 +143,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
           {main && <p className="st-meta st-plat"><Mark k={main.k} size={16} /> 주로 {pname(main.k)}에서 · {Math.round(main.share * 100)}%</p>}
         </div>
         <div className="st-stats">
-          <div><b>{estimate ? '≈' : ''}{n(s.plays)}</b><span>재생</span></div>
+          <div><b>{n(s.plays)}</b><span>재생</span></div>
           <div><b>{s.days}일</b><span>들은 날 / {s.span}일</span></div>
           <div><b>{n(s.tracks)}</b><span>곡</span></div>
           <div><b>{s.artists != null ? n(s.artists) : '—'}</b><span>가수</span></div>
@@ -425,7 +425,7 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
                 <b><Count value={Math.round(s.minutes / 60)} /></b>시간
               </p>
               <div className="stats on-dark">
-                <Stat value={`${estimate ? '≈' : ''}${s.plays.toLocaleString()}`} label="재생" />
+                <Stat value={s.plays.toLocaleString()} label="재생" />
                 <Stat value={s.tracks.toLocaleString()} label="곡" />
                 <Stat value={s.artists?.toLocaleString() ?? '—'} label="가수" />
                 <Stat value={`${s.days}`} label={`들은 날 / ${s.span}일`} />

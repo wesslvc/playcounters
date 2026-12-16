@@ -396,7 +396,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             {mainShare && <p className="st-meta st-plat"><Mark k={mainShare.k} size={16} /> 주로 {pname(mainShare.k)}에서 · {Math.round(mainShare.share * 100)}%</p>}
           </div>
           <div className="st-stats">
-            <div><b>{estimate ? '≈' : ''}{n(s.plays)}</b><span>재생</span></div>
+            <div><b>{n(s.plays)}</b><span>재생</span></div>
             <div><b>{s.days}일</b><span>들은 날 / {s.span}일</span></div>
             <div><b>{n(s.tracks)}</b><span>곡</span></div>
             <div><b>{n(s.artists)}</b><span>가수</span></div>
@@ -531,7 +531,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <SK>주로 쓴 플랫폼</SK>
           <SH small>{pname(mainShare.k)}에서<br />{Math.round(mainShare.share * 100)}%를 들었어요</SH>
           <div className="st-fill"><PlatformShare stats={pstats} /></div>
-          <p className="st-note">YouTube는 Recap 기준 보정치 · Apple Music은 ListenBrainz로 들어온 기록</p>
+          <p className="st-note">Apple Music은 ListenBrainz로 들어온 기록</p>
         </>
       ) },
       Object.keys(pstats.span).length > 1 && { key: 'trail', node: (
@@ -635,7 +635,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             </span>
           </p>
           <div className="stats on-dark">
-            <Stat value={`${estimate ? '≈' : ''}${n(s.plays)}`} label="재생" />
+            <Stat value={n(s.plays)} label="재생" />
             <Stat value={n(s.tracks)} label="곡" />
             <Stat value={n(s.artists)} label="가수" />
             <Stat value={`${s.days}`} label={`들은 날 / ${s.span}일`} />

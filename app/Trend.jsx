@@ -250,7 +250,7 @@ export default function Trend({ mode, source, estimate, from, to, limit = 5, gen
               <b>{s.track ?? s.artist}</b>
               <small>{[s.track ? s.artist : null, genreOf(s)].filter(Boolean).join(' · ')}</small>
             </span>
-            <em>{estimate && s.yt ? '≈' : ''}{(settled != null ? Math.round(s.cum[settled] ?? 0) : s.total).toLocaleString()}<small>회</small></em>
+            <em>{(settled != null ? Math.round(s.cum[settled] ?? 0) : s.total).toLocaleString()}<small>회</small></em>
           </li>
           );
         })}

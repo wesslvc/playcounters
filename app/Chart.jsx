@@ -159,7 +159,7 @@ function TopThree({ rows, ranks, mode, covers, sort, unit, onSelect, isEst }) {
           </span>
           <b>{first.track ?? first.artist}</b>
           {first.track && <span className="no1-a">{artistLine(first)}</span>}
-          <span className="no1-v">{sort === 'minutes' ? <>{isEst(first) ? '≈' : ''}{fmt(first[sort], sort)}</> : <Count value={first[sort]} prefix={isEst(first) ? '≈' : ''} />}<small>{sort === 'minutes' ? '' : unit}</small></span>
+          <span className="no1-v">{sort === 'minutes' ? <>{fmt(first[sort], sort)}</> : <Count value={first[sort]} />}<small>{sort === 'minutes' ? '' : unit}</small></span>
         </span>
       </button>
       <div className="runners">
@@ -171,7 +171,7 @@ function TopThree({ rows, ranks, mode, covers, sort, unit, onSelect, isEst }) {
               <b>{r.track ?? r.artist}</b>
               <span>{r.track ? artistLine(r) : `${Number(r.days)}일`}</span>
             </span>
-            <span className="runner-v">{isEst(r) ? '≈' : ''}{fmt(r[sort], sort)}<small>{sort === 'minutes' ? '' : unit}</small></span>
+            <span className="runner-v">{fmt(r[sort], sort)}<small>{sort === 'minutes' ? '' : unit}</small></span>
           </button>
         ))}
       </div>
@@ -387,7 +387,6 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
   const showSpan = viz === 'span' || viz === 'both';
   const estimating = Boolean(data?.estimate);
   const isEst = (row) => estimating && Boolean(row?.yt);
-  const estIsh = sort === 'plays' || sort === 'minutes';
 
   // A whole month on plays is that month's Grand Prix; a whole year, a season.
   const isMonth = sel?.y && sel.m != null && sel.w == null && sel.d == null;
@@ -415,7 +414,7 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
         <p className="hero-k">{rangeLabel(sel, cal)}</p>
         <h1 className="hero-t">{rangeTitle(sel)}</h1>
         <div className="stats">
-          <Stat value={s ? `${isEst(s) ? '≈' : ''}${s.plays.toLocaleString()}` : '—'} label="재생" />
+          <Stat value={s ? s.plays.toLocaleString() : '—'} label="재생" />
           <Stat value={s ? Math.round(s.minutes / 60).toLocaleString() : '—'} label="시간" />
           <Stat value={s ? s.items.toLocaleString() : '—'} label={mode === 'tracks' ? '곡' : '가수'} />
           <Stat value={s ? s.days.toLocaleString() : '—'} label="들은 날" />
@@ -499,12 +498,12 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
                       <b>{r.track ?? r.artist}</b>
                       <span>
                         {r.track ? artistLine(r)
-                          : `${isEst(r) ? '≈' : ''}${Number(r.plays).toLocaleString()}회 · ${r.days}일`}
+                          : `${Number(r.plays).toLocaleString()}회 · ${r.days}일`}
                         {genreOf(r) && <em> · {genreOf(r)}</em>}
                       </span>
                     </span>
                     <span className="val">
-                      {estIsh && isEst(r) && <em>≈</em>}
+                      
                       {fmt(r[sort], sort)}
                       <small>{sort === 'minutes' ? '' : unit}</small>
                       <Delta value={delta} />

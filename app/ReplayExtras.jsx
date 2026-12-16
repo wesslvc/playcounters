@@ -83,7 +83,7 @@ export function PlatformShare({ stats }) {
         {stats.shares.map((x) => (
           <li key={x.k}>
             <Mark k={x.k} size={22} />
-            <span className="pf-nm"><b>{NAME[x.k]}</b><em>{n(x.plays)}회{x.k === 'youtube' ? ' (보정)' : ''} · {n(Math.round(x.minutes / 60))}시간</em></span>
+            <span className="pf-nm"><b>{NAME[x.k]}</b><em>{n(x.plays)}회 · {n(Math.round(x.minutes / 60))}시간</em></span>
             <span className="pf-pct">{Math.round(x.share * 100)}<small>%</small></span>
           </li>
         ))}

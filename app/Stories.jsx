@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { hiRes } from '@/lib/hires';
 
-const DUR = 7000;
+const DUR = 4800;
 
 /**
  * Story cards, one at a time, nine by sixteen: tap the right of a card (or

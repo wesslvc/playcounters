@@ -536,7 +536,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'songs', bg: coverOf(songCovers, 'tracks', tracks[1]) ?? heroImg, song: music.songs, node: (
+      { key: 'songs', dur: 6500, bg: coverOf(songCovers, 'tracks', tracks[1]) ?? heroImg, song: music.songs, node: (
         <>
           <SK>Top Songs</SK>
           <SH small>올해 가장 많이 들은 노래</SH>
@@ -572,7 +572,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      data.albums.length > 0 && { key: 'albums', bg: coverOf(songCovers, 'tracks', data.albums[0]), song: music.albums, node: (
+      data.albums.length > 0 && { key: 'albums', dur: 6500, bg: coverOf(songCovers, 'tracks', data.albums[0]), song: music.albums, node: (
         <>
           <SK>Top Albums</SK>
           <SH small>앨범으로 보면</SH>
@@ -699,7 +699,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           {genreList.length > 0 && <div className="st-end"><Genres rows={genreList.slice(0, 5)} /></div>}
         </>
       ) },
-      { key: 'new', bg: coverOf(songCovers, 'tracks', data.debuts.top[0]), song: music.new, node: (
+      { key: 'new', dur: 6500, bg: coverOf(songCovers, 'tracks', data.debuts.top[0]), song: music.new, node: (
         <>
           <SK>새로 만난 것들</SK>
           <SH small>처음 들은 곡 {n(data.debuts.total)}개<br />처음 만난 가수 {n(data.debuts.artists)}명</SH>
@@ -718,7 +718,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </ol>
         </>
       ) },
-      feats.length > 0 && { key: 'feats', song: music.feats, bg: feats[0].h.track ? coverOf(songCovers, 'tracks', feats[0].h) : coverOf(artistCovers, 'artists', feats[0].h), node: (
+      feats.length > 0 && { key: 'feats', dur: 6500, song: music.feats, bg: feats[0].h.track ? coverOf(songCovers, 'tracks', feats[0].h) : coverOf(artistCovers, 'artists', feats[0].h), node: (
         <>
           <SK>{year} · 기록실</SK>
           <SH small>올해 새로 쓴 대기록 {feats.length}개</SH>
@@ -745,7 +745,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           {feats.length > 6 && <p className="st-note">외 {feats.length - 6}개 · Awards 탭에서 전부</p>}
         </>
       ) },
-      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: music.records, node: (
+      { key: 'records', dur: 6500, bg: coverOf(songCovers, 'tracks', data.first), song: music.records, node: (
         <>
           <SK>올해의 기록</SK>
           <div className="st-stats" style={{ marginTop: 18, borderTop: 0, paddingTop: 0 }}>
@@ -774,7 +774,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'outro', bg: heroImg, song: S(no1), node: (
+      { key: 'outro', dur: 6500, bg: heroImg, song: S(no1), node: (
         <>
           <SK>{year} Replay</SK>
           <SH>{no1 ? <>{no1.track}의 해</> : `${year}년`}</SH>

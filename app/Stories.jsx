@@ -38,70 +38,160 @@ function fetchPreview(song) {
   return previews.get(k);
 }
 
-/** Fade an audio element's volume to `to` over `ms`. */
+/**
+ * Fade a player to `to` over `ms`; a newer fade on it wins. Through its Web
+ * Audio gain when it has one (iPhone ignores an element's volume), else the
+ * element's volume.
+ */
 function fade(audio, to, ms = 400) {
+  const token = {};
+  audio._fade = token;
+  const g = audio._gain;
+  if (g) {
+    const ctx = g.context;
+    const from = g.gain.value;
+    const t = ctx.currentTime;
+    g.gain.cancelScheduledValues(t);
+    // equal-power curve: no dip in loudness halfway through a crossfade
+    const curve = new Float32Array(32).map((_, i) => {
+      const p = i / 31;
+      const e = to > from ? Math.sin((p * Math.PI) / 2) : 1 - Math.cos((p * Math.PI) / 2);
+      return from + (to - from) * e;
+    });
+    try { g.gain.setValueCurveAtTime(curve, t, ms / 1000); } catch { g.gain.setValueAtTime(to, t); }
+    return new Promise((done) => setTimeout(() => done(audio._fade === token), ms + 30));
+  }
   return new Promise((done) => {
     const from = audio.volume;
     const start = performance.now();
     const step = (now) => {
+      if (audio._fade !== token) { done(false); return; }
       const p = Math.min(1, (now - start) / ms);
-      audio.volume = Math.max(0, Math.min(1, from + (to - from) * p));
-      if (p < 1) requestAnimationFrame(step); else done();
+      const e = to > from ? Math.sin((p * Math.PI) / 2) : 1 - Math.cos((p * Math.PI) / 2);
+      audio.volume = Math.max(0, Math.min(1, from + (to - from) * e));
+      if (p < 1) requestAnimationFrame(step); else done(true);
     };
     requestAnimationFrame(step);
   });
 }
+const setLevel = (audio, v) => { if (audio._gain) { audio._gain.gain.cancelScheduledValues(0); audio._gain.gain.value = v; } else audio.volume = v; };
+const level = (audio) => (audio._gain ? audio._gain.gain.value : audio.volume);
+
+const VOL = 0.85;
+const XFADE = 1400;
+const warmed = new Map();
+/** Start downloading a preview so switching to it is instant. */
+function warm(url) {
+  if (!url || warmed.has(url)) return;
+  const a = new Audio();
+  a.preload = 'auto';
+  a.crossOrigin = 'anonymous';
+  a.src = url;
+  warmed.set(url, a);
+  if (warmed.size > 12) warmed.delete(warmed.keys().next().value);
+}
 
 function useStorySound(slides, at, held, open) {
-  const audio = useRef(null);
+  // two players, crossfaded: the one playing and the one coming in
+  const decks = useRef(null);
+  const live = useRef(0);
   const [on, setOn] = useState(true);
   const [blocked, setBlocked] = useState(false);
   const [now, setNow] = useState(null);
   useEffect(() => {
     try { if (localStorage.getItem('pc-sound') === 'off') setOn(false); } catch { /* private mode */ }
   }, []);
-  // the song of this card, or of the last card before it that had one
-  let song = null;
-  for (let k = at; k >= 0 && !song; k -= 1) song = slides[k]?.song ?? null;
+  const songAt = (k0) => { for (let k = k0; k >= 0; k -= 1) if (slides[k]?.song) return slides[k].song; return null; };
+  const song = songAt(at);
   const key = songKey(song);
   const want = useRef(key);
   want.current = key;
 
+  const ctx = useRef(null);
+  const deck = () => {
+    if (!decks.current) {
+      decks.current = [new Audio(), new Audio()];
+      const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+      if (AC) { try { ctx.current = new AC(); } catch { ctx.current = null; } }
+      for (const d of decks.current) {
+        d.loop = true; d.preload = 'auto'; d.crossOrigin = 'anonymous'; d.volume = ctx.current ? 1 : 0;
+        if (ctx.current) {
+          const g = ctx.current.createGain();
+          g.gain.value = 0;
+          ctx.current.createMediaElementSource(d).connect(g).connect(ctx.current.destination);
+          d._gain = g;
+        }
+      }
+    }
+    return decks.current;
+  };
+  // sound needs a tap first on phones: the element and the audio context both
+  const running = () => !ctx.current || ctx.current.state === 'running';
+  const start = (a) => a.play().then(() => {
+    if (!running()) { setBlocked(true); return false; }
+    setBlocked(false);
+    return true;
+  });
   const tryPlay = useCallback(() => {
-    const a = audio.current;
+    const a = decks.current?.[live.current];
+    ctx.current?.resume?.();
     if (!a?.src) return;
-    a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
-  }, []);
+    a.play().then(() => (ctx.current?.resume?.() ?? Promise.resolve())).then(() => { setBlocked(!running()); fade(a, VOL, 500); }).catch(() => setBlocked(true));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the cards ahead: fetch their previews and start loading the audio
+  useEffect(() => {
+    if (!open || !on) return;
+    for (let k = at + 1; k <= at + 3 && k < slides.length; k += 1) {
+      const sg = slides[k]?.song;
+      if (sg) fetchPreview(sg).then((p) => warm(p?.url));
+    }
+  }, [at, open, on, slides]);
 
   useEffect(() => {
     if (!open) return undefined;
-    if (!audio.current) { audio.current = new Audio(); audio.current.loop = true; audio.current.preload = 'auto'; }
-    const a = audio.current;
-    if (!on || !song) { fade(a, 0, 250).then(() => a.pause()); if (!song) setNow(null); return undefined; }
+    const [d0, d1] = deck();
+    const cur = live.current === 0 ? d0 : d1;
+    if (!on || !song) {
+      fade(cur, 0, 500).then((done) => { if (done) cur.pause(); });
+      if (!song) setNow(null);
+      return undefined;
+    }
     let gone = false;
-    fetchPreview(song).then(async (p) => {
-      if (gone || want.current !== key) return;
-      if (!p?.url) { await fade(a, 0, 250); a.pause(); setNow(null); return; }
-      if (a.src !== p.url) {
-        if (!a.paused) await fade(a, 0, 350);
+    // flicking through cards: wait for one to settle before changing songs
+    const wait = setTimeout(() => {
+      fetchPreview(song).then((p) => {
         if (gone || want.current !== key) return;
-        a.src = p.url;
-        a.volume = 0;
-      }
-      setNow({ artist: p.artist, track: p.track });
-      a.play().then(() => { setBlocked(false); return fade(a, 0.85, 600); }).catch(() => setBlocked(true));
-    });
-    return () => { gone = true; };
+        const playing = decks.current[live.current];
+        if (!p?.url) { fade(playing, 0, 600).then((done) => { if (done) playing.pause(); }); setNow(null); return; }
+        setNow({ artist: p.artist, track: p.track });
+        if (playing.src === p.url) {
+          if (playing.paused || level(playing) < VOL) start(playing).then(() => fade(playing, VOL, 500)).catch(() => setBlocked(true));
+          return;
+        }
+        const next = live.current === 0 ? decks.current[1] : decks.current[0];
+        live.current = live.current === 0 ? 1 : 0;
+        next.src = p.url;
+        setLevel(next, 0);
+        try { next.currentTime = 0; } catch { /* not loaded yet */ }
+        start(next).then(() => {
+          fade(next, VOL, XFADE);
+          fade(playing, 0, XFADE).then((done) => { if (done) playing.pause(); });
+        }).catch(() => setBlocked(true));
+      });
+    }, 220);
+    return () => { gone = true; clearTimeout(wait); };
   }, [key, on, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a hold pauses the music with the cards
   useEffect(() => {
-    const a = audio.current;
+    const a = decks.current?.[live.current];
     if (!a?.src || !on) return;
-    if (held) a.pause(); else if (!blocked) a.play().catch(() => setBlocked(true));
+    if (held) fade(a, 0, 200).then((done) => { if (done) a.pause(); });
+    else if (!blocked) start(a).then(() => fade(a, VOL, 300)).catch(() => setBlocked(true));
   }, [held]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => () => { audio.current?.pause(); }, []);
+  useEffect(() => () => { for (const d of decks.current ?? []) d.pause(); ctx.current?.close?.(); }, []);
 
   const toggle = useCallback(() => {
     setOn((v) => {
@@ -111,7 +201,7 @@ function useStorySound(slides, at, held, open) {
       return nv;
     });
   }, [tryPlay]);
-  return { on, blocked, now, toggle, unlock: () => { if (on && blocked) tryPlay(); } };
+  return { on, blocked, now, toggle, unlock: () => { if (on && (blocked || !running())) tryPlay(); } };
 }
 
 export default function Stories({ slides, label, head, onClose }) {

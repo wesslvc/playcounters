@@ -100,7 +100,7 @@ create table if not exists plays (
   artist     text not null,
   album      text,
   ms_played  integer not null default 0,
-  source     text not null default 'live',   -- 'live' | 'import' | 'youtube' | 'lastfm' | 'listenbrainz'
+  source     text not null default 'live',   -- 'live' | 'import' | 'youtube' | 'lastfm' | 'listenbrainz' | 'apple'
   primary key (user_id, played_at)
 );
 
@@ -2148,7 +2148,7 @@ as $$
   select p.artist_key,
          case when p_mode = 'artists' then null else p.track_key end as track_key,
          count(*) filter (where p.source in ('live', 'import'))::int        as spotify,
-         count(*) filter (where p.source in ('listenbrainz', 'lastfm'))::int as apple,
+         count(*) filter (where p.source in ('listenbrainz', 'lastfm', 'apple'))::int as apple,
          -- YouTube as calibrated against Recap (est_plays is 1 until then)
          coalesce(round(sum(p.est_plays) filter (where p.source = 'youtube')), 0)::int as youtube
   from plays p
@@ -2197,3 +2197,24 @@ as $$
   group by 1, 2
   order by 1, 2;
 $$;
+
+-- ---------- Apple Music recently played, polled every minute ----------
+-- apple_token is the listener's media-user-token (music.apple.com cookie);
+-- apple_state the list as last seen ({ids, at, last}); apple_error 'expired'
+-- once Apple refuses the token, which stops polling until it is replaced.
+-- app_tokens caches the web player's developer token until it expires.
+alter table users add column if not exists apple_token text;
+alter table users add column if not exists apple_state jsonb;
+alter table users add column if not exists apple_error text;
+
+create table if not exists app_tokens (
+  key text primary key,
+  value text not null,
+  expires_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table app_tokens enable row level security;
+
+-- pg_cron: every minute, GET /api/apple/poll with the same bearer as /api/sync
+-- (job 'poll-apple', created from job 'sync-spotify' so the secret isn't
+-- written here).

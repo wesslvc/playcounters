@@ -202,7 +202,8 @@ export default function App({ initialTab = 'chart' }) {
                     {theme === 'dark' ? '라이트 모드' : '다크 모드'}
                   </button>
                   <a role="menuitem" href="/import">기록 가져오기</a>
-                  <a role="menuitem" href="/listenbrainz">Apple Music 연결</a>
+                  <a role="menuitem" href="/apple">Apple Music 실시간</a>
+                  <a role="menuitem" href="/listenbrainz">ListenBrainz 연결</a>
                   <a role="menuitem" href="/api/auth/logout" className="danger">로그아웃</a>
                 </div>
               )}

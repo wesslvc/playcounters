@@ -2218,3 +2218,30 @@ alter table app_tokens enable row level security;
 -- pg_cron: every minute, GET /api/apple/poll with the same bearer as /api/sync
 -- (job 'poll-apple', created from job 'sync-spotify' so the secret isn't
 -- written here).
+
+-- ---------- 30-second previews for story cards ----------
+-- found once per song from Apple's catalog and kept; a miss is retried weekly
+create table if not exists previews (
+  key text primary key,
+  url text,
+  artist text,
+  track text,
+  fetched_at timestamptz not null default now()
+);
+alter table previews enable row level security;
+
+-- the listener's most played song by an artist (or on an album), all time
+create or replace function top_track_for(p_user uuid, p_artist_key text, p_album text default null)
+returns table (artist text, track text, plays bigint)
+language sql stable
+set search_path = public, pg_temp
+as $$
+  select min(p.artist), min(p.track), count(*)
+  from plays p
+  where p.user_id = p_user and p.artist_key = p_artist_key
+    and (p_album is null or p.album = p_album)
+    and (p.ms_played >= 30000 or p.source = 'youtube')
+  group by p.track_key
+  order by 3 desc
+  limit 1;
+$$;

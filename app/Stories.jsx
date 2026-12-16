@@ -16,11 +16,104 @@ const DUR = 7000;
  * (all of it on a phone), with `head` (a period picker, say) and a close
  * button above it.
  *
- * slides: [{ key, bg?, photo?, chapter?, dur?, node }]. `photo` fills the card
+ * Each card can name a song (`song`: { artist, track } for that song, or
+ * { artist, artist_key, album? } for the listener's most played by them):
+ * its 30-second preview plays while the card is up, and cards without one
+ * keep the last one going. Sound can be turned off; the choice is kept.
+ *
+ * slides: [{ key, bg?, photo?, chapter?, dur?, song?, node }]. `photo` fills the card
  * sharp (an artist's picture, say); `bg` is blurred behind. With chapters, the bars at the
  * top count the cards of the current chapter, and the chapters are listed
  * above the card to jump between.
  */
+const previews = new Map();
+const songKey = (x) => (x ? [x.artist, x.track ?? '', x.artist_key ?? '', x.album ?? ''].join('\u0000') : '');
+function fetchPreview(song) {
+  const k = songKey(song);
+  if (!previews.has(k)) {
+    const q = new URLSearchParams();
+    for (const f of ['artist', 'track', 'artist_key', 'album']) if (song[f]) q.set(f, song[f]);
+    previews.set(k, fetch(`/api/preview?${q}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  }
+  return previews.get(k);
+}
+
+/** Fade an audio element's volume to `to` over `ms`. */
+function fade(audio, to, ms = 400) {
+  return new Promise((done) => {
+    const from = audio.volume;
+    const start = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - start) / ms);
+      audio.volume = Math.max(0, Math.min(1, from + (to - from) * p));
+      if (p < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function useStorySound(slides, at, held, open) {
+  const audio = useRef(null);
+  const [on, setOn] = useState(true);
+  const [blocked, setBlocked] = useState(false);
+  const [now, setNow] = useState(null);
+  useEffect(() => {
+    try { if (localStorage.getItem('pc-sound') === 'off') setOn(false); } catch { /* private mode */ }
+  }, []);
+  // the song of this card, or of the last card before it that had one
+  let song = null;
+  for (let k = at; k >= 0 && !song; k -= 1) song = slides[k]?.song ?? null;
+  const key = songKey(song);
+  const want = useRef(key);
+  want.current = key;
+
+  const tryPlay = useCallback(() => {
+    const a = audio.current;
+    if (!a?.src) return;
+    a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    if (!audio.current) { audio.current = new Audio(); audio.current.loop = true; audio.current.preload = 'auto'; }
+    const a = audio.current;
+    if (!on || !song) { fade(a, 0, 250).then(() => a.pause()); if (!song) setNow(null); return undefined; }
+    let gone = false;
+    fetchPreview(song).then(async (p) => {
+      if (gone || want.current !== key) return;
+      if (!p?.url) { await fade(a, 0, 250); a.pause(); setNow(null); return; }
+      if (a.src !== p.url) {
+        if (!a.paused) await fade(a, 0, 350);
+        if (gone || want.current !== key) return;
+        a.src = p.url;
+        a.volume = 0;
+      }
+      setNow({ artist: p.artist, track: p.track });
+      a.play().then(() => { setBlocked(false); return fade(a, 0.85, 600); }).catch(() => setBlocked(true));
+    });
+    return () => { gone = true; };
+  }, [key, on, open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a hold pauses the music with the cards
+  useEffect(() => {
+    const a = audio.current;
+    if (!a?.src || !on) return;
+    if (held) a.pause(); else if (!blocked) a.play().catch(() => setBlocked(true));
+  }, [held]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => { audio.current?.pause(); }, []);
+
+  const toggle = useCallback(() => {
+    setOn((v) => {
+      const nv = !v;
+      try { localStorage.setItem('pc-sound', nv ? 'on' : 'off'); } catch { /* private mode */ }
+      if (nv) setTimeout(tryPlay, 0);
+      return nv;
+    });
+  }, [tryPlay]);
+  return { on, blocked, now, toggle, unlock: () => { if (on && blocked) tryPlay(); } };
+}
+
 export default function Stories({ slides, label, head, onClose }) {
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
@@ -68,6 +161,7 @@ export default function Stories({ slides, label, head, onClose }) {
   }, [at, go]);
 
   const [mounted, setMounted] = useState(false);
+  const sound = useStorySound(slides, at, held, Boolean(slides.length));
   const close = useRef(onClose);
   close.current = onClose;
   // a different story (another period) starts from its first card
@@ -132,6 +226,7 @@ export default function Stories({ slides, label, head, onClose }) {
         className="story-stage"
         tabIndex={0}
         onPointerDown={(e) => {
+          sound.unlock();
           if (interactive(e.target)) return;
           touch.current = { x: e.clientX, y: e.clientY, at: Date.now(), moved: false };
           setHeld(true);
@@ -160,8 +255,15 @@ export default function Stories({ slides, label, head, onClose }) {
           ))}
         </div>
         <div className="story-top">
-          <span>{chapter ?? ''}</span>
+          <span className="story-now">{sound.on && sound.now
+            ? <><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 12.5V3.5l7-1.5v9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="4.3" cy="12.5" r="1.8" fill="currentColor" /><circle cx="11.3" cy="11" r="1.8" fill="currentColor" /></svg><em>{sound.now.track} · {sound.now.artist}</em></>
+            : chapter ?? ''}</span>
           <span className="story-n">{at + 1} / {n}</span>
+          <button className={`story-play${sound.blocked && sound.on ? ' nudge' : ''}`} onClick={sound.toggle} aria-label={sound.on ? '소리 끄기' : '소리 켜기'}>
+            {sound.on
+              ? <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10l-3.5-3H2.5z" fill="currentColor" /><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+              : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10l-3.5-3H2.5z" fill="currentColor" /><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>}
+          </button>
           <button className="story-play" onClick={() => setAuto((a) => !a)} aria-label={auto ? '자동 넘김 멈춤' : '자동 넘김'}>
             {auto
               ? <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>

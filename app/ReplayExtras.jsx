@@ -308,3 +308,37 @@ export function CoverStrip({ rows, pic, onSelect, round, size = 52 }) {
     </div>
   );
 }
+
+/**
+ * Two contenders month by month: running totals as two lines, the gap
+ * shaded, each month's leader marked. `a` and `b` are { name, pic, months:
+ * plays per month, total }.
+ */
+export function Chase({ a, b, labels }) {
+  const cum = (m) => m.reduce((out, v, i) => { out.push((out[i - 1] ?? 0) + v); return out; }, []);
+  const A = cum(a.months); const B = cum(b.months);
+  const W = 300; const H = 120; const P = 6;
+  const max = Math.max(1, ...A, ...B);
+  const x = (i) => P + (i * (W - 2 * P)) / Math.max(1, A.length - 1);
+  const y = (v) => H - P - (v / max) * (H - 2 * P);
+  const line = (S) => S.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const band = `${line(A)}${B.map((v, i) => `L${x(B.length - 1 - i).toFixed(1)},${y(B[B.length - 1 - i]).toFixed(1)}`).join('')}Z`;
+  return (
+    <div className="chase">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        <path d={band} className="chase-gap" />
+        <path d={line(B)} className="chase-b" />
+        <path d={line(A)} className="chase-a" />
+      </svg>
+      <div className="chase-x">{labels.map((l, i) => <span key={i}>{l}</span>)}</div>
+      <div className="chase-who">
+        {[[a, 'a'], [b, 'b']].map(([c, k]) => (
+          <div key={k} className={`chase-p ${k}`}>
+            <Cover src={c.pic} size={34} round={c.round} />
+            <span><b>{c.name}</b><em>{n(c.total)}회</em></span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

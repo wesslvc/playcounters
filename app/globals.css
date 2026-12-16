@@ -1868,3 +1868,36 @@ form.panel .btn + .btn { margin-left:8px }
 @keyframes tw-pop { 0% { opacity:0; transform:scale(1.5) } 40% { opacity:1; transform:scale(1) } 100% { opacity:1 } }
 .tower-list button[data-gain] { box-shadow:inset 0 0 0 999px rgba(61,214,140,.07) }
 @media (prefers-reduced-motion: reduce) { .tw-step, .tw-gain { animation:none } }
+
+/* story music: what's playing, and the sound switch */
+.story-now { display:flex; align-items:center; gap:6px }
+.story-now svg { width:12px; height:12px; flex:none; opacity:.85 }
+.story-now em { font-style:normal; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.story-play.nudge { animation:st-nudge 1.4s ease-in-out infinite }
+@keyframes st-nudge { 50% { background:rgba(255,255,255,.32) } }
+
+/* chase: two running totals and the gap between them */
+.chase svg { display:block; width:100%; height:120px; overflow:visible }
+.chase-gap { fill:rgba(255,255,255,.08) }
+.chase-a, .chase-b { fill:none; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke }
+.chase-a { stroke:#fff }
+.chase-b { stroke:#3DD68C; stroke-dasharray:1 0 }
+.chase-x { display:flex; justify-content:space-between; font-size:10px; opacity:.5; margin-top:4px }
+.chase-who { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px }
+.chase-p { display:flex; align-items:center; gap:8px; min-width:0 }
+.chase-p span { min-width:0; line-height:1.2 }
+.chase-p b { display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.chase-p em { font-style:normal; font-size:11.5px; font-weight:700 }
+.chase-p.a em { color:#fff }
+.chase-p.b em { color:#3DD68C }
+.chase + .chase { margin-top:18px }
+
+/* awards: a grid of trophies */
+.st-awards { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px }
+.st-award { display:flex; flex-direction:column; gap:6px; padding:10px; border:0; border-radius:12px; background:rgba(255,255,255,.09); color:#fff; text-align:left; cursor:pointer; min-width:0 }
+.st-award > i { font-style:normal; font-size:11px; font-weight:800; letter-spacing:.02em; opacity:.7 }
+.st-award .row { display:flex; align-items:center; gap:8px; min-width:0 }
+.st-award .row span { min-width:0; line-height:1.2 }
+.st-award b { display:block; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.st-award em { display:block; font-style:normal; font-size:10.5px; opacity:.6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.st-award strong { font-size:15px; font-weight:850; letter-spacing:-.01em }

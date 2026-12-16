@@ -134,8 +134,10 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
     list: tracks.slice(0, 5).map((t, i) => ({ rank: i + 1, title: t.track, sub: t.artist, value: `${n(t.plays)}회`, image: img(t) })),
     foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
   }, `replay-${data.year}-q${data.q}`);
+  const S = (t) => (t ? { artist: t.artist, track: t.track } : null);
+  const A = (a) => (a ? { artist: a.artist, artist_key: a.artist_key } : null);
   const slides = [
-    { key: 'intro', bg: img(no1), dur: 6000, node: (
+    { key: 'intro', bg: img(no1), dur: 6000, song: S(no1), node: (
       <>
         <SK>Replay · {data.year}년 {Q_MONTHS[data.q]}{data.live ? ' · 진행 중' : ''}</SK>
         <SH>{data.year} Q{data.q}</SH>
@@ -154,7 +156,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    no1 && { key: 'song', bg: img(no1), node: (
+    no1 && { key: 'song', bg: img(no1), song: S(no1), node: (
       <>
         <SK>이번 분기의 노래</SK>
         <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={img(no1)} size={300} /></button>
@@ -168,7 +170,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    { key: 'songs', bg: img(tracks[1]) ?? img(no1), node: (
+    { key: 'songs', bg: img(tracks[1]) ?? img(no1), song: S(tracks[1]), node: (
       <>
         <SK>Top Songs</SK>
         <SH small>이번 분기 가장 많이 들은 노래</SH>
@@ -176,7 +178,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         <div className="st-end"><Export tracks={tracks} name={`Replay ${label}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} /></div>
       </>
     ) },
-    a1 && { key: 'artist', photo: aImg(a1), bg: img(no1), node: (
+    a1 && { key: 'artist', photo: aImg(a1), bg: img(no1), song: A(a1), node: (
       <>
         <SK>이번 분기의 가수{topGenre ? ` · ${topGenre}` : ''}</SK>
         <div className="st-end">
@@ -185,7 +187,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    artists.length > 1 && { key: 'artists', bg: aImg(artists[1]), node: (
+    artists.length > 1 && { key: 'artists', bg: aImg(artists[1]), song: A(artists[1]), node: (
       <>
         <SK>Top Artists</SK>
         <SH small>이번 분기 가장 많이 들은 가수</SH>
@@ -200,7 +202,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    data.albums.length > 0 && { key: 'albums', bg: img(data.albums[0]), node: (
+    data.albums.length > 0 && { key: 'albums', bg: img(data.albums[0]), song: data.albums[0] && { artist: data.albums[0].artist, artist_key: data.albums[0].artist_key, album: data.albums[0].album }, node: (
       <>
         <SK>Top Albums</SK>
         <SH small>앨범으로 보면</SH>
@@ -218,7 +220,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </ol>
       </>
     ) },
-    { key: 'months', bg: img(data.months.find((m) => m.top)?.top), node: (
+    { key: 'months', bg: img(data.months.find((m) => m.top)?.top), song: S([...data.months].reverse().find((m) => m.top)?.top), node: (
       <>
         <SK>Month by Month</SK>
         <SH small>달마다 1위</SH>
@@ -236,7 +238,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </ol>
       </>
     ) },
-    rounds.length > 1 && { key: 'tower', dur: 9000, bg: img(no1), node: (
+    rounds.length > 1 && { key: 'tower', dur: 9000, bg: img(no1), song: S(no1), node: (
       <>
         <SK>그랑프리 · 분기 순위</SK>
         <SH small>석 달, 세 라운드</SH>
@@ -256,7 +258,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         )}
       </>
     ) },
-    { key: 'new', bg: img(data.debuts.top[0]), node: (
+    { key: 'new', bg: img(data.debuts.top[0]), song: S(data.debuts.top[0]), node: (
       <>
         <SK>Discoveries</SK>
         <SH small>처음 들은 곡 {n(data.debuts.total)}개<br />처음 만난 가수 {n(data.debuts.artists)}명</SH>
@@ -275,7 +277,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </ol>
       </>
     ) },
-    { key: 'outro', bg: img(no1), node: (
+    { key: 'outro', bg: img(no1), song: S(no1), node: (
       <>
         <SK>Replay · {label}</SK>
         <SH small>{no1 ? `${no1.track}의 석 달` : label}</SH>

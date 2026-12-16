@@ -308,6 +308,8 @@ function AwardStories({ records, covers, onSelect, onClose }) {
     );
   };
 
+  // a holder's song: the song itself, or my most played by that artist
+  const songOf = (h) => (h ? (h.track ? { artist: h.artist, track: h.track } : { artist: h.artist, artist_key: h.artist_key }) : null);
   const slides = [{
     key: 'me', chapter: '요약', dur: 6000, node: (
       <>
@@ -335,13 +337,14 @@ function AwardStories({ records, covers, onSelect, onClose }) {
           ? [...list].sort((a, b) => String(a.reached_at).localeCompare(String(b.reached_at))).at(-1)
           : [...list].sort((a, b) => String(a.to).localeCompare(String(b.to))).at(-1);
         slides[slides.length - 1].bg = pic(last);
+        slides[slides.length - 1].song = songOf(last);
         continue;
       }
       const [first, ...rest] = list;
       const w = when(def, first);
       const isArtist = !first.track;
       slides.push({
-        key: def.key, chapter: g.title, bg: pic(first), photo: isArtist ? pic(first) : undefined, node: (
+        key: def.key, chapter: g.title, bg: pic(first), photo: isArtist ? pic(first) : undefined, song: songOf(first), node: (
           <>
             <SK>{g.title} · {g.sub}</SK>
             <SH small>{def.title}{def.tag && <span className="st-pill">{def.tag}</span>}</SH>

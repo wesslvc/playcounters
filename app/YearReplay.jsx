@@ -805,7 +805,18 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       { key: 'outro', bg: heroImg, node: (
         <div className="st-wrap">
           <div className="sw-hero">
-            {a1Img ? <span className="sw-photo" style={{ backgroundImage: `url(${hiRes(a1Img)})` }} /> : <Cover src={heroImg} size={240} />}
+            {a1 && (
+              <figure>
+                <span className="sw-photo round" style={a1Img ? { backgroundImage: `url(${hiRes(a1Img)})` } : undefined} />
+                <figcaption><em>올해의 가수</em><b>{a1.artist}</b></figcaption>
+              </figure>
+            )}
+            {no1 && (
+              <figure>
+                <span className="sw-photo" style={heroImg ? { backgroundImage: `url(${hiRes(heroImg)})` } : undefined} />
+                <figcaption><em>올해의 노래</em><b>{no1.track}</b></figcaption>
+              </figure>
+            )}
           </div>
           <div className="sw-cols">
             <div>

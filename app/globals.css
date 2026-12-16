@@ -1656,7 +1656,7 @@ form.panel .btn + .btn { margin-left:8px }
 }
 .story-stage:focus-visible { box-shadow:0 0 0 3px var(--ink-3) }
 .story-bg { position:absolute; inset:-80px; z-index:-2; background-size:cover; background-position:center;
-  filter:blur(56px) saturate(1.5) brightness(.75); opacity:.9; animation:fade 1s ease-out }
+  filter:blur(56px) saturate(1.5) brightness(.75); opacity:.9; animation:fade 1s ease-out; transform:translateZ(0); will-change:opacity }
 .story-stage::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.15) 30%, rgba(0,0,0,.55)) }
 .story-bars { position:absolute; top:12px; left:14px; right:14px; display:flex; gap:3px; z-index:2 }
 .story-bars i { flex:1; height:2.5px; border-radius:2px; background:rgba(255,255,255,.28); overflow:hidden }
@@ -1667,7 +1667,7 @@ form.panel .btn + .btn { margin-left:8px }
 .story-play { display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; cursor:pointer }
 .story-play svg { width:13px; height:13px }
 .story-body { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; animation:story-in .7s cubic-bezier(.2,.7,.2,1) both }
-@keyframes story-in { from { opacity:0; transform:translateY(14px) scale(.985); filter:blur(6px) } 60% { filter:blur(0) } to { opacity:1; transform:none; filter:none } }
+@keyframes story-in { from { opacity:0; transform:translateY(14px) scale(.985) } to { opacity:1; transform:none } }
 .story-nav { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; flex:none }
 .story-nav:disabled { opacity:.3; cursor:default }
 .story-nav svg { width:18px; height:18px }
@@ -1788,7 +1788,7 @@ form.panel .btn + .btn { margin-left:8px }
 
 /* ---------- F1 timing tower ---------- */
 .tower { background:#15151a; color:#fff; border-radius:14px; padding:12px 10px 10px; font-variant-numeric:tabular-nums }
-.story-stage .tower { background:rgba(0,0,0,.45); backdrop-filter:blur(6px) }
+.story-stage .tower { background:rgba(0,0,0,.6) }
 .tower-head { display:flex; align-items:center; gap:10px; padding:0 4px }
 .tower-round { font-size:13px; font-weight:850; letter-spacing:.04em; background:#E10600; padding:3px 8px; border-radius:5px }
 .tower-round em { font-style:normal; opacity:.7; font-weight:700; margin-left:1px }
@@ -1819,7 +1819,7 @@ form.panel .btn + .btn { margin-left:8px }
 .tower-foot { font-size:10.5px; opacity:.45; margin:8px 4px 0 }
 
 /* a card whose picture is the whole card */
-.story-photo { position:absolute; inset:0; z-index:-2; background-size:cover; background-position:center 25%; animation:fade .9s ease-out }
+.story-photo { position:absolute; inset:0; z-index:-2; background-size:cover; background-position:center 25%; animation:fade .9s ease-out; will-change:opacity }
 .story-photo::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,.15) 50%, rgba(0,0,0,.88) 82%) }
 .st-mosaic { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto; gap:6px; margin-top:16px }
 .st-mosaic button { position:relative; padding:0; border:0; border-radius:12px; overflow:hidden; background:#222; color:#fff; cursor:pointer; aspect-ratio:1 }
@@ -1936,9 +1936,13 @@ form.panel .btn + .btn { margin-left:8px }
 .st-edges em { font-style:normal; font-size:10px; opacity:.55; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 /* the closing card: the year on one card */
 .st-wrap { display:flex; flex-direction:column; justify-content:space-between; gap:16px; height:100%; padding-top:8px }
-.sw-hero { display:flex; justify-content:center }
-.sw-photo { display:block; width:78%; aspect-ratio:1; background-size:cover; background-position:center 25%; border-radius:6px; box-shadow:0 18px 40px rgba(0,0,0,.45) }
-.sw-hero .cover { width:78% !important; height:auto !important; aspect-ratio:1 }
+.sw-hero { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.sw-hero figure { margin:0; min-width:0 }
+.sw-photo { display:block; width:100%; aspect-ratio:1; background:rgba(255,255,255,.08) center 25% / cover no-repeat; border-radius:6px; box-shadow:0 14px 32px rgba(0,0,0,.45) }
+.sw-photo.round { border-radius:50% }
+.sw-hero figcaption { margin-top:8px; text-align:center; min-width:0 }
+.sw-hero figcaption em { display:block; font-style:normal; font-size:11px; font-weight:700; opacity:.6 }
+.sw-hero figcaption b { display:block; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .sw-cols { display:grid; grid-template-columns:1fr 1fr; gap:14px }
 .sw-cols em { display:block; font-style:normal; font-size:11.5px; font-weight:700; opacity:.6; margin-bottom:6px }
 .sw-cols ol { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:5px }
@@ -1954,11 +1958,11 @@ form.panel .btn + .btn { margin-left:8px }
 .st-bridge span { animation:bridge-in 1.1s cubic-bezier(.2,.7,.2,1) both }
 .st-bridge span + span { animation-delay:.35s }
 .st-bridge.two span + span { font-size:17px; font-weight:700; opacity:.75; margin-top:6px }
-@keyframes bridge-in { from { opacity:0; transform:translateY(12px); filter:blur(8px) } to { opacity:1; transform:none; filter:none } }
+@keyframes bridge-in { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:none } }
 @media (prefers-reduced-motion: reduce) { .st-bridge span { animation:none } }
 
 /* while the song changes the card waits, dimmed, the next song's name in its place */
-.story-body.veiled { animation:none; opacity:0; transform:translateY(12px) scale(.985); filter:blur(8px) }
+.story-body.veiled { animation:none; opacity:0; transform:translateY(12px) scale(.985) }
 .story-next { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; pointer-events:none; animation:bridge-in 1s cubic-bezier(.2,.7,.2,1) both }
 .story-next i { font-style:normal; font-size:22px; opacity:.6 }
 .story-next b { font-size:22px; font-weight:850; letter-spacing:-.02em; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }

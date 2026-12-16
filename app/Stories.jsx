@@ -320,7 +320,10 @@ export default function Stories({ slides, label, head, onClose }) {
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
   const [held, setHeld] = useState(false);
-  const [t, setT] = useState(0);
+  // the card's elapsed time lives in a ref and is painted straight onto the
+  // bar: a state update every frame re-rendered the whole story 60 times a second
+  const tRef = useRef(0);
+  const bar = useRef(null);
   const stage = useRef(null);
   const touch = useRef(null);
   const n = slides.length;
@@ -329,13 +332,28 @@ export default function Stories({ slides, label, head, onClose }) {
   const [textLen, setTextLen] = useState(0);
   const dur = slide?.dur ?? readTime(textLen);
 
-  const go = useCallback((k) => { setI(Math.max(0, Math.min(n - 1, k))); setT(0); }, [n]);
-  const clock = useMemo(() => ({ restart: () => setT(0) }), []);
+  const go = useCallback((k) => { tRef.current = 0; setI(Math.max(0, Math.min(n - 1, k))); }, [n]);
+  const durRef = useRef(dur);
+  durRef.current = dur;
+  const paint = () => { if (bar.current) bar.current.style.width = `${Math.min(100, (tRef.current / durRef.current) * 100)}%`; };
+  const clock = useMemo(() => ({ restart: () => { tRef.current = 0; paint(); } }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const body = useRef(null);
   useLayoutEffect(() => {
     setTextLen((body.current?.textContent ?? '').replace(/\s+/g, '').length);
   }, [at, slides]);
   useEffect(() => { if (i > n - 1) go(n - 1); }, [i, n, go]);
+  // the next cards' pictures, fetched and decoded before they're needed
+  useEffect(() => {
+    for (let k = at + 1; k < Math.min(n, at + 3); k += 1) {
+      for (const src of [slides[k]?.photo && hiRes(slides[k].photo), slides[k]?.bg]) {
+        if (!src) continue;
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = src;
+        img.decode?.().catch(() => {});
+      }
+    }
+  }, [at, n, slides]);
 
   const sound = useStorySound(slides, at, Boolean(slides.length));
   // the clock that moves the cards on
@@ -347,18 +365,15 @@ export default function Stories({ slides, label, head, onClose }) {
     const step = (now) => {
       if (document.hidden) { last = now; raf = requestAnimationFrame(step); return; }
       // the step is read before the update runs: React may run it later
-      const dt = now - last;
+      tRef.current += now - last;
       last = now;
-      setT((x) => x + dt);
+      paint();
+      if (tRef.current >= dur) { tRef.current = 0; setI((k) => Math.min(n - 1, k + 1)); return; }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [running, dur, n, at]);
-
-  useEffect(() => {
-    if (running && t >= dur) { setI((k) => Math.min(n - 1, k + 1)); setT(0); }
-  }, [running, t, dur, n]);
+  }, [running, dur, n, at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const key = (e) => {
@@ -375,7 +390,7 @@ export default function Stories({ slides, label, head, onClose }) {
   const close = useRef(onClose);
   close.current = onClose;
   // a different story (another period) starts from its first card
-  useEffect(() => { setI(0); setT(0); }, [label]);
+  useEffect(() => { setI(0); tRef.current = 0; }, [label]);
   useEffect(() => {
     setMounted(true);
     const html = document.documentElement;
@@ -392,7 +407,10 @@ export default function Stories({ slides, label, head, onClose }) {
     return out;
   }, [slides]);
   const chapter = slide?.chapter;
-  const inChapter = chapter ? slides.map((s, k) => [s, k]).filter(([s]) => s.chapter === chapter) : slides.map((s, k) => [s, k]);
+  // the short lines between parts only hold time: no bar, no number of their own
+  const inChapter = slides.map((s, k) => [s, k]).filter(([s]) => !s.bridge && (!chapter || s.chapter === chapter));
+  const total = slides.filter((s) => !s.bridge).length;
+  const shown = Math.min(total, slides.slice(0, at + 1).filter((s) => !s.bridge).length + (slide?.bridge ? 1 : 0));
 
   const interactive = (el) => el.closest?.('button,a,input,select,label,[data-interactive]');
   const onUp = (e) => {
@@ -461,14 +479,14 @@ export default function Stories({ slides, label, head, onClose }) {
           : slide.bg && <span key={slide.bg} className="story-bg" style={{ backgroundImage: `url(${slide.bg})` }} aria-hidden="true" />}
         <div className="story-bars" aria-hidden="true">
           {inChapter.map(([s, k]) => (
-            <i key={s.key}><b style={{ width: k < at ? '100%' : k > at ? '0%' : `${(t / dur) * 100}%` }} /></i>
+            <i key={s.key}><b ref={k === at ? bar : undefined} style={{ width: k < at ? '100%' : k > at ? '0%' : `${Math.min(100, (tRef.current / dur) * 100)}%` }} /></i>
           ))}
         </div>
         <div className="story-top">
           <span className="story-now">{sound.on && sound.now
             ? <><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 12.5V3.5l7-1.5v9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="4.3" cy="12.5" r="1.8" fill="currentColor" /><circle cx="11.3" cy="11" r="1.8" fill="currentColor" /></svg><em>{sound.now.track} · {sound.now.artist}</em></>
             : chapter ?? ''}</span>
-          <span className="story-n">{at + 1} / {n}</span>
+          <span className="story-n">{shown} / {total}</span>
           <button className={`story-play${sound.blocked && sound.on ? ' nudge' : ''}`} onClick={sound.toggle} aria-label={sound.on ? '소리 끄기' : '소리 켜기'}>
             {sound.on
               ? <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10l-3.5-3H2.5z" fill="currentColor" /><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>

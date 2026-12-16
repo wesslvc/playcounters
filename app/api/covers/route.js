@@ -97,9 +97,22 @@ export async function POST(req) {
   // matches nothing is indistinguishable from one that never ran.
   const tally = { strict: 0, loose: 0, rejected: 0, 'no-candidates': 0, unusable: 0, limited: 0, failed: 0 };
 
+  // An artist's picture is checked against what was actually heard by them,
+  // so a same-named stranger's picture isn't the one that sticks.
+  const titlesOf = new Map();
+  const artistsSearched = [...new Set(searching.filter((w) => w.kind === 'artist').map((w) => w.artist))];
+  if (artistsSearched.length) {
+    const { data: heard } = await db.from('plays').select('artist, track')
+      .eq('user_id', currentUserId()).in('artist', artistsSearched).limit(4000);
+    for (const r of heard ?? []) {
+      if (!titlesOf.has(r.artist)) titlesOf.set(r.artist, new Set());
+      titlesOf.get(r.artist).add(r.track);
+    }
+  }
+
   const found = await inBatches(searching, CONCURRENCY, async (w) => {
     try {
-      const { url, stage } = await findArtwork(w.kind, w.artist, w.name);
+      const { url, stage } = await findArtwork(w.kind, w.artist, w.name, { titles: [...(titlesOf.get(w.artist) ?? [])] });
       tally[stage] = (tally[stage] ?? 0) + 1;
       return { ...w, image_url: url };
     } catch (e) {

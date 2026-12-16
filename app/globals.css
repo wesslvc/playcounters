@@ -1799,7 +1799,7 @@ form.panel .btn + .btn { margin-left:8px }
 .tower-win em { font-style:normal; opacity:.6 }
 .tower-list { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:2px }
 .tower-list li { position:relative }
-.tower-list button { display:grid; grid-template-columns:24px 4px 26px minmax(0,1fr) 34px 42px; gap:8px; align-items:center; width:100%;
+.tower-list button { display:grid; grid-template-columns:24px 4px 26px minmax(0,1fr) 30px 50px; gap:8px; align-items:center; width:100%;
   padding:4px 6px; border:0; border-radius:6px; background:rgba(255,255,255,.05); color:#fff; text-align:left; cursor:pointer }
 .tower-list li:nth-child(odd) button { background:rgba(255,255,255,.08) }
 .tw-pos { font-size:14px; font-weight:850; text-align:center }
@@ -1812,7 +1812,10 @@ form.panel .btn + .btn { margin-left:8px }
 .tw-d { font-size:11px; font-weight:800; text-align:right; color:rgba(255,255,255,.55) }
 .tw-d.up { color:#3DD68C }
 .tw-d.down { color:#FF6B61 }
-.tw-gap { font-size:12.5px; font-weight:700; text-align:right; opacity:.85 }
+.tw-score { text-align:right; line-height:1.1 }
+.tw-score b { display:block; font-size:13.5px; font-weight:800 }
+.tw-score b small { font-size:9.5px; font-weight:700; opacity:.6; margin-left:1px }
+.tw-score em { display:block; font-style:normal; font-size:10px; opacity:.55 }
 .tower-foot { font-size:10.5px; opacity:.45; margin:8px 4px 0 }
 
 /* a card whose picture is the whole card */

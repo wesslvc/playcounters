@@ -334,7 +334,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     ...[data.first, data.last].filter(Boolean),
     ...(data.rounds?.tracks ?? []),
   ] : null), [data, tracks, shown]);
-  const artistTop = useMemo(() => (data ? [...artists.slice(0, 10), ...(data.rounds?.artists ?? [])] : null), [data, artists]);
+  const artistTop = useMemo(() => (data ? [...artists.slice(0, 10), ...new Map((data.rounds?.tracks ?? []).map((r) => [r.artist_key, { artist: r.artist, artist_key: r.artist_key }])).values()] : null), [data, artists]);
   const pstats = useMemo(() => (data ? platformStats(data.sources, data.sourceDays) : null), [data]);
   const songCovers = useCovers('tracks', coverRows);
   const artistCovers = useCovers('artists', artistTop);
@@ -511,18 +511,18 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      rounds.length > 1 && { key: 'tower', dur: 16000, bg: heroImg, node: (
+      rounds.length > 1 && { key: 'tower', dur: 21000, bg: heroImg, node: (
         <>
           <SK>그랑프리 시즌 · 곡</SK>
           <SH small>달마다 한 라운드,<br />순위가 이렇게 바뀌었어요</SH>
           <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={towerPic('tracks')} onSelect={onSelect} /></div>
         </>
       ) },
-      rounds.length > 1 && data.rounds.artists.length > 0 && { key: 'tower-a', dur: 16000, bg: a1Img, node: (
+      rounds.length > 1 && data.rounds.tracks.length > 0 && { key: 'tower-a', dur: 21000, bg: a1Img, node: (
         <>
-          <SK>그랑프리 시즌 · 가수</SK>
-          <SH small>가수 순위표</SH>
-          <div className="st-end"><Tower races={data.rounds.artists} rounds={rounds} mode="artists" pic={towerPic('artists')} onSelect={onSelect} /></div>
+          <SK>그랑프리 시즌 · 컨스트럭터</SK>
+          <SH small>곡들이 딴 포인트로<br />가수끼리 겨뤘어요</SH>
+          <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="artists" pic={towerPic('artists')} onSelect={onSelect} /></div>
         </>
       ) },
       data.runs.length > 0 && { key: 'bump', node: (
@@ -774,7 +774,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <Section title="그랑프리 시즌" sub="달마다 한 라운드 · 포인트 순위가 바뀌는 모습" />
           <div className="yr-towers">
             <Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={towerPic('tracks')} onSelect={onSelect} label="곡" />
-            {data.rounds.artists.length > 0 && <Tower races={data.rounds.artists} rounds={rounds} mode="artists" pic={towerPic('artists')} onSelect={onSelect} label="가수" />}
+            <Tower races={data.rounds.tracks} rounds={rounds} mode="artists" pic={towerPic('artists')} onSelect={onSelect} label="컨스트럭터" />
           </div>
         </>
       )}

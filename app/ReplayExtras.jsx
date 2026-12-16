@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MARKS, Mark } from './Sources';
-import { Cover, useFlip, shortDay } from './ui';
+import { Cover, Count, shortDay } from './ui';
 import { artistColor } from '@/lib/genre';
 import { pointsForRank } from '@/lib/rank';
 
@@ -143,13 +143,16 @@ export function platformLine(stats) {
 
 /**
  * Grand Prix standings as an F1 timing tower: round by round (a month a
- * round), points from each month's top ten on the F1 scale, rows sliding to
- * their new places. Plays itself once on show; tap to replay.
+ * round), points from each month's song top ten on the F1 scale, rows
+ * sliding to their new places. In 'artists' mode it is the constructors'
+ * table: an artist scores whatever all of their songs scored that round.
+ * Plays itself once on show; tap to replay.
  */
 export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) {
   const keyOf = (r) => (mode === 'tracks' ? `${r.artist_key}\u0000${r.track_key}` : r.artist_key);
   const table = useMemo(() => {
     const pts = new Map();
+    const plays = new Map();
     const wins = new Map();
     const info = new Map();
     const out = [];
@@ -158,13 +161,14 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
       const rows = races.filter((r) => r.mo === rd.mo && (rd.yr == null || r.yr == null || r.yr === rd.yr));
       for (const r of rows) {
         const k = keyOf(r);
-        info.set(k, r);
+        if (!info.has(k) || r.place === 1) info.set(k, r);
         pts.set(k, (pts.get(k) ?? 0) + pointsForRank(r.place));
+        plays.set(k, (plays.get(k) ?? 0) + Number(r.plays ?? 0));
         if (r.place === 1) wins.set(k, (wins.get(k) ?? 0) + 1);
       }
-      const order = [...pts.keys()].sort((a, b) => pts.get(b) - pts.get(a) || (wins.get(b) ?? 0) - (wins.get(a) ?? 0));
+      const order = [...pts.keys()].sort((a, b) => pts.get(b) - pts.get(a) || (wins.get(b) ?? 0) - (wins.get(a) ?? 0) || plays.get(b) - plays.get(a));
       const top = order.slice(0, 10).map((k, i) => ({
-        k, pos: i + 1, pts: pts.get(k), wins: wins.get(k) ?? 0, row: info.get(k),
+        k, pos: i + 1, pts: pts.get(k), plays: plays.get(k), wins: wins.get(k) ?? 0, row: info.get(k),
         was: before ? (before.indexOf(k) >= 0 ? before.indexOf(k) + 1 : null) : null,
       }));
       const winner = rows.find((r) => r.place === 1);
@@ -180,14 +184,13 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
   useEffect(() => {
     if (!playing) return undefined;
     if (at >= table.length - 1) { setPlaying(false); return undefined; }
-    const t = setTimeout(() => setAt((a) => a + 1), at === 0 ? 900 : 1100);
+    const t = setTimeout(() => setAt((a) => a + 1), at === 0 ? 1200 : 1500);
     return () => clearTimeout(t);
   }, [at, playing, table.length]);
   const list = useRef(null);
-  useFlip(list, at);
+  useSlide(list, at);
   if (!table.length) return null;
   const rd = table[Math.min(at, table.length - 1)];
-  const lead = rd.top[0]?.pts ?? 0;
   return (
     <div className="tower" data-interactive>
       <div className="tower-head">
@@ -198,7 +201,7 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
         </button>
       </div>
       {rd.winner && (
-        <p className="tower-win">우승 · {mode === 'tracks' ? rd.winner.track : rd.winner.artist}<em> {n(rd.winner.plays)}회</em></p>
+        <p className="tower-win">우승 · {mode === 'tracks' ? rd.winner.track : `${rd.winner.artist} · ${rd.winner.track}`}<em> {n(rd.winner.plays)}회</em></p>
       )}
       <ol className="tower-list" ref={list}>
         {rd.top.map((x) => {
@@ -216,15 +219,46 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
                 <span className={`tw-d${d > 0 ? ' up' : d < 0 ? ' down' : ''}`}>
                   {x.was == null && at > 0 ? 'NEW' : d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : ''}
                 </span>
-                <span className="tw-gap">{x.pos === 1 ? `${x.pts}` : `+${lead - x.pts}`}</span>
+                <span className="tw-score"><b><Count value={x.pts} duration={900} /><small>P</small></b><em><Count value={x.plays} duration={900} />회</em></span>
               </button>
             </li>
           );
         })}
       </ol>
-      <p className="tower-foot">포인트 · 1위 25 · 2위 18 · 3위 15 … 10위 1 · 오른쪽 숫자는 선두와의 차이</p>
+      <p className="tower-foot">{mode === 'tracks'
+        ? '월간 곡 순위로 포인트 · 1위 25 · 2위 18 · 3위 15 … 10위 1 · 아래는 누적 재생'
+        : '컨스트럭터 챔피언십 · 가수의 모든 곡이 딴 포인트 합 · 아래는 Top 10 곡 누적 재생'}</p>
     </div>
   );
+}
+
+/**
+ * Rows glide to their new places; rows new to the table rise in, rows
+ * leaving fade out where they stood. Slower than the list FLIP so a round
+ * reads as one movement.
+ */
+function useSlide(ref, dep) {
+  const prev = useRef(new Map());
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const now = new Map();
+    for (const c of el.children) now.set(c.dataset.k, c.getBoundingClientRect().top);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!still && prev.current.size) {
+      const ease = 'cubic-bezier(.45,.05,.25,1)';
+      for (const c of el.children) {
+        const was = prev.current.get(c.dataset.k);
+        const is = now.get(c.dataset.k);
+        if (was == null) {
+          c.animate([{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: ease, fill: 'backwards', delay: 150 });
+        } else if (Math.abs(was - is) > 1) {
+          c.animate([{ transform: `translateY(${was - is}px)` }, { transform: 'none' }], { duration: 900, easing: ease });
+        }
+      }
+    }
+    prev.current = now;
+  }, [dep]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** A row of small bars, one per value, the highest picked out. */

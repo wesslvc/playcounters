@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MARKS, Mark } from './Sources';
 import { Cover, Count, shortDay } from './ui';
+import { useStoryClock } from './Stories';
 import { artistColor } from '@/lib/genre';
 import { pointsForRank } from '@/lib/rank';
 
@@ -190,11 +191,13 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
 
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(true);
+  const story = useStoryClock();
+  const replay = () => { setAt(0); setPlaying(true); story?.restart(); };
   useEffect(() => { setAt(0); setPlaying(true); }, [table]);
   useEffect(() => {
     if (!playing) return undefined;
     if (at >= table.length - 1) { setPlaying(false); return undefined; }
-    const t = setTimeout(() => setAt((a) => a + 1), at === 0 ? 1200 : 1500);
+    const t = setTimeout(() => setAt((a) => a + 1), at === 0 ? TOWER_FIRST : TOWER_STEP);
     return () => clearTimeout(t);
   }, [at, playing, table.length]);
   const list = useRef(null);
@@ -202,11 +205,11 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
   if (!table.length) return null;
   const rd = table[Math.min(at, table.length - 1)];
   return (
-    <div className="tower" data-interactive>
+    <div className="tower" data-interactive onClick={(e) => { if (!e.target.closest('button')) replay(); }}>
       <div className="tower-head">
         <span className="tower-round">ROUND {at + 1}<em>/{table.length}</em></span>
         <span className="tower-gp">{rd.mo}월 그랑프리{label ? ` · ${label}` : ''}</span>
-        <button className="tower-replay" onClick={() => { setAt(0); setPlaying(true); }} aria-label="처음부터 다시">
+        <button className="tower-replay" onClick={replay} aria-label="처음부터 다시">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </div>
@@ -342,3 +345,8 @@ export function Chase({ a, b, labels }) {
     </div>
   );
 }
+
+const TOWER_FIRST = 1200;
+const TOWER_STEP = 1500;
+/** How long a story card with the tower stays: the whole season, then two seconds on the final table. */
+export const towerDur = (rounds) => (rounds > 1 ? TOWER_FIRST + TOWER_STEP * (rounds - 2) + 900 + 2000 : 3000);

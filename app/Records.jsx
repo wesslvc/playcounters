@@ -319,7 +319,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
     return h.track ? { artist: h.artist, track: h.track } : { artist: h.artist, artist_key: h.artist_key };
   };
   const slides = [{
-    key: 'me', chapter: '요약', dur: 6000, node: (
+    key: 'me', chapter: '요약', node: (
       <>
         <SK>{me.first_day ? `${dayLabel(me.first_day)}부터` : 'Awards'}</SK>
         <SH>Awards</SH>

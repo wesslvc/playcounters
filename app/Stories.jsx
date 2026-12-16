@@ -1,10 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { hiRes } from '@/lib/hires';
 
-const DUR = 4800;
+// a card with nothing moving stays about two seconds, longer the more there is to read
+const readTime = (chars) => Math.min(4000, Math.max(2000, 1400 + chars * 10));
+
+// lets a card restart its own clock (the Grand Prix tower, replayed)
+const StoryClock = createContext(null);
+export const useStoryClock = () => useContext(StoryClock);
 
 /**
  * Story cards, one at a time, nine by sixteen: tap the right of a card (or
@@ -214,9 +219,15 @@ export default function Stories({ slides, label, head, onClose }) {
   const n = slides.length;
   const at = Math.min(i, n - 1);
   const slide = slides[at];
-  const dur = slide?.dur ?? DUR;
+  const [textLen, setTextLen] = useState(0);
+  const dur = slide?.dur ?? readTime(textLen);
 
   const go = useCallback((k) => { setI(Math.max(0, Math.min(n - 1, k))); setT(0); }, [n]);
+  const clock = useMemo(() => ({ restart: () => setT(0) }), []);
+  const body = useRef(null);
+  useLayoutEffect(() => {
+    setTextLen((body.current?.textContent ?? '').replace(/\s+/g, '').length);
+  }, [at, slides]);
   useEffect(() => { if (i > n - 1) go(n - 1); }, [i, n, go]);
 
   // the clock that moves the cards on
@@ -227,17 +238,19 @@ export default function Stories({ slides, label, head, onClose }) {
     let last = performance.now();
     const step = (now) => {
       if (document.hidden) { last = now; raf = requestAnimationFrame(step); return; }
-      setT((x) => {
-        const nx = x + (now - last);
-        if (nx >= dur) { setI((k) => Math.min(n - 1, k + 1)); return 0; }
-        return nx;
-      });
+      // the step is read before the update runs: React may run it later
+      const dt = now - last;
       last = now;
+      setT((x) => x + dt);
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [running, dur, n, at]);
+
+  useEffect(() => {
+    if (running && t >= dur) { setI((k) => Math.min(n - 1, k + 1)); setT(0); }
+  }, [running, t, dur, n]);
 
   useEffect(() => {
     const key = (e) => {
@@ -360,7 +373,7 @@ export default function Stories({ slides, label, head, onClose }) {
               : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor" /></svg>}
           </button>
         </div>
-        <div key={slide.key} className="story-body">{slide.node}</div>
+        <div key={slide.key} ref={body} className="story-body"><StoryClock.Provider value={clock}>{slide.node}</StoryClock.Provider></div>
       </div>
       <button className="story-nav next" onClick={() => go(at + 1)} disabled={at === n - 1} aria-label="다음">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>

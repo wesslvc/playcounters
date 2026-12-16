@@ -54,36 +54,33 @@ function fetchPreview(song) {
 function fade(audio, to, ms = 400) {
   const token = {};
   audio._fade = token;
-  const g = audio._gain;
-  if (g) {
-    const ctx = g.context;
-    const from = g.gain.value;
-    const t = ctx.currentTime;
-    g.gain.cancelScheduledValues(t);
-    // equal-power curve: no dip in loudness halfway through a crossfade
-    const curve = new Float32Array(32).map((_, i) => {
-      const p = i / 31;
-      const e = to > from ? Math.sin((p * Math.PI) / 2) : 1 - Math.cos((p * Math.PI) / 2);
-      return from + (to - from) * e;
-    });
-    try { g.gain.setValueCurveAtTime(curve, t, ms / 1000); } catch { g.gain.setValueAtTime(to, t); }
-    return new Promise((done) => setTimeout(() => done(audio._fade === token), ms + 30));
-  }
+  const from = level(audio);
+  const start = performance.now();
   return new Promise((done) => {
-    const from = audio.volume;
-    const start = performance.now();
-    const step = (now) => {
+    const step = () => {
       if (audio._fade !== token) { done(false); return; }
-      const p = Math.min(1, (now - start) / ms);
+      const p = Math.min(1, (performance.now() - start) / ms);
       const e = to > from ? Math.sin((p * Math.PI) / 2) : 1 - Math.cos((p * Math.PI) / 2);
-      audio.volume = Math.max(0, Math.min(1, from + (to - from) * e));
-      if (p < 1) requestAnimationFrame(step); else done(true);
+      put(audio, from + (to - from) * e);
+      if (p < 1) setTimeout(step, 16); else done(true);
     };
-    requestAnimationFrame(step);
+    step();
   });
 }
-const setLevel = (audio, v) => { if (audio._gain) { audio._gain.gain.cancelScheduledValues(0); audio._gain.gain.value = v; } else audio.volume = v; };
-const level = (audio) => (audio._gain ? audio._gain.gain.value : audio.volume);
+// Levels are written straight onto the gain (or the element's volume) and
+// remembered here. Scheduled Web Audio ramps were tried first: one started
+// while another was still running on the same gain throws, and that left a
+// deck silent — the song "not heard" now and then.
+function put(audio, v) {
+  const x = Math.max(0, Math.min(1, v));
+  audio._lv = x;
+  const g = audio._gain;
+  if (g) {
+    g.gain.value = x; // small steps, ~60 a second: no automation timeline to collide
+  } else audio.volume = x;
+}
+const setLevel = (audio, v) => { audio._fade = {}; put(audio, v); };
+const level = (audio) => audio._lv ?? (audio._gain ? audio._gain.gain.value : audio.volume);
 
 const VOL = 0.85;
 // a change of song: the old one eases out, a breath of quiet, the new one eases in
@@ -133,6 +130,8 @@ function useStorySound(slides, at, open) {
   const tired = useRef(false); // played its time: changes at the next card
   const [veil, setVeil] = useState(false); // the card waits while the song changes
   const [coming, setComing] = useState(null); // the song it changes to
+  const [retry, setRetry] = useState(0);
+  const fails = useRef({ at: -1, n: 0 });
   const switching = useRef(false);
   const atRef = useRef(at);
   atRef.current = at;
@@ -178,7 +177,7 @@ function useStorySound(slides, at, open) {
   };
   // sound needs a tap first on phones: the element and the audio context both
   const running = () => !ctx.current || ctx.current.state === 'running';
-  const start = (a) => a.play().then(() => {
+  const start = (a) => (ctx.current?.resume?.() ?? Promise.resolve()).catch(() => {}).then(() => a.play()).then(() => {
     if (!running()) { setBlocked(true); return false; }
     setBlocked(false);
     return true;
@@ -231,7 +230,7 @@ function useStorySound(slides, at, open) {
           if (swap.current === token) playing.pause();
           setTimeout(come, GAP);
         });
-      } else come();
+      } else { setLevel(playing, 0); playing.pause(); come(); }
       then?.(true);
     });
   };
@@ -281,11 +280,12 @@ function useStorySound(slides, at, open) {
     const t = setTimeout(() => {
       if (atRef.current !== at) return;
       if (current.current) setVeil(true);
-      playSong(pick, (ok) => { if (!ok) lift(); }, () => setTimeout(lift, 500));
+      // no preview for it: set it aside and try the card's next song
+      playSong(pick, (ok) => { if (!ok) { heard.current.set(songKey(pick), { pos: 0, done: true }); lift(); const f = fails.current; if (f.at !== at) { f.at = at; f.n = 0; } if (++f.n <= 3) setRetry((r) => r + 1); } }, () => setTimeout(lift, 500));
     }, 120);
     const cap = setTimeout(lift, 4000); // never stuck behind a slow preview
     return () => { clearTimeout(t); clearTimeout(cap); lift(); };
-  }, [at, belongs, on, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at, belongs, on, open, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the next run's song, loaded ahead
   useEffect(() => {
@@ -315,6 +315,30 @@ function useStorySound(slides, at, open) {
   }, [tryPlay]);
   return { on, blocked, now, veil, coming, toggle, unlock: () => { if (on && (blocked || !running())) tryPlay(); } };
 }
+
+/**
+ * The picture behind the card. A new one fades in over the last, which stays
+ * until it has — swapping one for the other left a frame with neither, a
+ * flash between cards.
+ */
+function Backdrop({ photo, bg }) {
+  const src = photo ? hiRes(photo) : bg ?? null;
+  const id = `${photo ? 'p' : 'b'}:${src ?? ''}`;
+  const [layers, setLayers] = useState([]);
+  useEffect(() => {
+    setLayers((ls) => (ls[ls.length - 1]?.id === id ? ls : [...ls.slice(-1), { id, src, photo: Boolean(photo) }]));
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (layers.length < 2) return undefined;
+    const t = setTimeout(() => setLayers((ls) => ls.slice(-1)), 1100);
+    return () => clearTimeout(t);
+  }, [layers]);
+  return layers.map((l) => (l.src
+    ? <span key={l.id} className={l.photo ? 'story-photo' : 'story-bg'} style={{ backgroundImage: `url(${l.src})` }} aria-hidden="true" />
+    : null));
+}
+
+const NO_CLOCK = { restart: () => {} };
 
 export default function Stories({ slides, label, head, onClose }) {
   const [i, setI] = useState(0);
@@ -356,6 +380,17 @@ export default function Stories({ slides, label, head, onClose }) {
   }, [at, n, slides]);
 
   const sound = useStorySound(slides, at, Boolean(slides.length));
+  // the card going out eases away under the one coming in, instead of vanishing
+  const [leaving, setLeaving] = useState(null);
+  const shownSlide = useRef(null);
+  useEffect(() => {
+    const was = shownSlide.current;
+    shownSlide.current = slide;
+    if (!was || was.key === slide?.key) return undefined;
+    setLeaving(was);
+    const t = setTimeout(() => setLeaving(null), 450);
+    return () => clearTimeout(t);
+  }, [slide]);
   // the clock that moves the cards on
   const running = auto && !held && !sound.veil && at < n - 1;
   useEffect(() => {
@@ -474,12 +509,12 @@ export default function Stories({ slides, label, head, onClose }) {
         onPointerCancel={() => { touch.current = null; setHeld(false); }}
         onPointerLeave={() => { if (touch.current) { touch.current = null; setHeld(false); } }}
       >
-        {slide.photo
-          ? <span key={slide.photo} className="story-photo" style={{ backgroundImage: `url(${hiRes(slide.photo)})` }} aria-hidden="true" />
-          : slide.bg && <span key={slide.bg} className="story-bg" style={{ backgroundImage: `url(${slide.bg})` }} aria-hidden="true" />}
+        <Backdrop photo={slide.photo} bg={slide.bg} />
         <div className="story-bars" aria-hidden="true">
           {inChapter.map(([s, k]) => (
-            <i key={s.key}><b ref={k === at ? bar : undefined} style={{ width: k < at ? '100%' : k > at ? '0%' : `${Math.min(100, (tRef.current / dur) * 100)}%` }} /></i>
+            <i key={s.key}>{k === at
+              ? <b key="now" ref={bar} style={{ width: `${Math.min(100, (tRef.current / dur) * 100)}%` }} />
+              : <b key={k < at ? 'done' : 'next'} style={{ width: k < at ? '100%' : '0%' }} />}</i>
           ))}
         </div>
         <div className="story-top">
@@ -498,7 +533,10 @@ export default function Stories({ slides, label, head, onClose }) {
               : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor" /></svg>}
           </button>
         </div>
-        <div key={slide.key} ref={body} className={`story-body${sound.veil ? ' veiled' : ''}`}><StoryClock.Provider value={clock}>{slide.node}</StoryClock.Provider></div>
+        {/* one keyed list, so the card going out is the same element, not a fresh copy restarting its animations */}
+        {[leaving && leaving.key !== slide.key ? leaving : null, slide].filter(Boolean).map((sl) => (sl === slide
+          ? <div key={sl.key} ref={body} className={`story-body${sound.veil ? ' veiled' : ''}`}><StoryClock.Provider value={clock}>{sl.node}</StoryClock.Provider></div>
+          : <div key={sl.key} className="story-body leaving" aria-hidden="true"><StoryClock.Provider value={NO_CLOCK}>{sl.node}</StoryClock.Provider></div>))}
         {sound.veil && sound.coming && (
           <div className="story-next" aria-hidden="true"><i>♪</i><b>{sound.coming.track}</b><em>{sound.coming.artist}</em></div>
         )}

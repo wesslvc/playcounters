@@ -1656,7 +1656,7 @@ form.panel .btn + .btn { margin-left:8px }
 }
 .story-stage:focus-visible { box-shadow:0 0 0 3px var(--ink-3) }
 .story-bg { position:absolute; inset:-80px; z-index:-2; background-size:cover; background-position:center;
-  filter:blur(56px) saturate(1.5) brightness(.75); opacity:.9; animation:fade 1s ease-out; transform:translateZ(0); will-change:opacity }
+  filter:blur(56px) saturate(1.5) brightness(.7); animation:fade 1s ease-out }
 .story-stage::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.15) 30%, rgba(0,0,0,.55)) }
 .story-bars { position:absolute; top:12px; left:14px; right:14px; display:flex; gap:3px; z-index:2 }
 .story-bars i { flex:1; height:2.5px; border-radius:2px; background:rgba(255,255,255,.28); overflow:hidden }
@@ -1819,7 +1819,7 @@ form.panel .btn + .btn { margin-left:8px }
 .tower-foot { font-size:10.5px; opacity:.45; margin:8px 4px 0 }
 
 /* a card whose picture is the whole card */
-.story-photo { position:absolute; inset:0; z-index:-2; background-size:cover; background-position:center 25%; animation:fade .9s ease-out; will-change:opacity }
+.story-photo { position:absolute; inset:0; z-index:-2; background:#0d0d0f center 25% / cover no-repeat; animation:fade .9s ease-out }
 .story-photo::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,.15) 50%, rgba(0,0,0,.88) 82%) }
 .st-mosaic { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto; gap:6px; margin-top:16px }
 .st-mosaic button { position:relative; padding:0; border:0; border-radius:12px; overflow:hidden; background:#222; color:#fff; cursor:pointer; aspect-ratio:1 }
@@ -1962,6 +1962,8 @@ form.panel .btn + .btn { margin-left:8px }
 @media (prefers-reduced-motion: reduce) { .st-bridge span { animation:none } }
 
 /* while the song changes the card waits, dimmed, the next song's name in its place */
+.story-body.leaving { animation:story-out .45s ease-in both; pointer-events:none }
+@keyframes story-out { from { opacity:1; transform:none } to { opacity:0; transform:translateY(-10px) scale(.99) } }
 .story-body.veiled { animation:none; opacity:0; transform:translateY(12px) scale(.985) }
 .story-next { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; pointer-events:none; animation:bridge-in 1s cubic-bezier(.2,.7,.2,1) both }
 .story-next i { font-style:normal; font-size:22px; opacity:.6 }

@@ -2245,3 +2245,43 @@ as $$
   order by 3 desc
   limit 1;
 $$;
+
+-- Apple plays come in with Korean catalog names ("리센느") while Spotify has
+-- the English ones ("RESCENE"). Given the candidate names Apple's catalog
+-- knows for a song, pick the artist key this user already has from other
+-- sources and alias the Apple name onto it; same for the title.
+create or replace function align_apple(p_user uuid, p_artist text, p_artist_cands text[], p_track text, p_track_cands text[])
+returns text language plpgsql set search_path = public, pg_temp as $$
+declare
+  c text; k text; target text := null; tk text; from_t text;
+begin
+  foreach c in array p_artist_cands loop
+    k := resolve_artist_key(c);
+    if k <> '' and exists (select 1 from plays where user_id = p_user and artist_key = k
+                           and source not in ('apple', 'listenbrainz') limit 1) then
+      target := k; exit;
+    end if;
+  end loop;
+  if target is null then
+    target := resolve_artist_key(coalesce(p_artist_cands[1], p_artist));
+  end if;
+  if target <> '' and resolve_artist_key(p_artist) <> target then
+    perform merge_artist(norm_artist(p_artist), target);
+  end if;
+
+  tk := resolve_track_key(p_track, p_artist);
+  from_t := norm_track(p_track, p_artist);
+  if not exists (select 1 from plays where user_id = p_user and artist_key = target and track_key = tk
+                 and source not in ('apple', 'listenbrainz') limit 1) then
+    foreach c in array coalesce(p_track_cands, '{}') loop
+      k := resolve_track_key(c, p_artist);
+      if k <> tk and exists (select 1 from plays where user_id = p_user and artist_key = target and track_key = k
+                             and source not in ('apple', 'listenbrainz') limit 1) then
+        perform merge_track(target, from_t, k);
+        exit;
+      end if;
+    end loop;
+  end if;
+  return target;
+end;
+$$;

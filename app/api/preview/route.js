@@ -30,7 +30,7 @@ export async function GET(req) {
   // a miss is retried after a week; a find is kept
   if (hit && (hit.url || Date.now() - new Date(hit.fetched_at).getTime() < 7 * 864e5)) {
     return NextResponse.json({ url: hit.url, artist: hit.artist ?? artist, track: hit.track ?? track, genres: hit.genres ?? [] },
-      { headers: { 'Cache-Control': 'private, max-age=86400' } });
+      { headers: { 'Cache-Control': 'private, max-age=3600' } });
   }
   let found = null;
   try {
@@ -41,5 +41,5 @@ export async function GET(req) {
   const { error: saveError } = await db.from('previews').upsert({ key, url: found?.url ?? null, artist: found?.artist ?? artist, track: found?.track ?? track, genres: found?.genres ?? null, fetched_at: new Date().toISOString() });
   if (saveError) console.error('preview cache', saveError.message);
   return NextResponse.json({ url: found?.url ?? null, artist: found?.artist ?? artist, track: found?.track ?? track, genres: found?.genres ?? [] },
-    { headers: { 'Cache-Control': 'private, max-age=86400' } });
+    { headers: { 'Cache-Control': 'private, max-age=3600' } });
 }

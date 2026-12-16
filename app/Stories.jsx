@@ -40,7 +40,7 @@ function fetchPreview(song) {
   if (!previews.has(k)) {
     const q = new URLSearchParams();
     for (const f of ['artist', 'track', 'artist_key', 'album']) if (song[f]) q.set(f, song[f]);
-    previews.set(k, fetch(`/api/preview?${q}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+    previews.set(k, fetch(`/api/preview?v=3&${q}`) // v: past answers kept by the browser are not reused after a matching fix.then((r) => (r.ok ? r.json() : null)).catch(() => null));
   }
   return previews.get(k);
 }
@@ -204,7 +204,8 @@ function useStorySound(slides, at, open) {
       setLevel(next, 0);
       const seek = () => { try { next.currentTime = h.pos; } catch { /* not loaded yet */ } };
       if (h.pos) { if (next.readyState >= 1) seek(); else next.addEventListener('loadedmetadata', seek, { once: true }); }
-      setNow({ artist: p.artist, track: p.track });
+      // named as in the listening history (집에 돌아가는 길 stays itself), not as the catalog spells it
+      setNow({ artist: song.track ? song.artist : p.artist, track: song.track ?? p.track });
       start(next).then(() => {
         fade(next, VOL, FADE_IN);
         if (!playing.paused) fade(playing, 0, XFADE).then((done) => { if (done) playing.pause(); });

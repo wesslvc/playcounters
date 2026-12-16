@@ -1,5 +1,7 @@
 'use client';
 
+import { hiRes } from '@/lib/hires';
+
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -45,7 +47,10 @@ export function Cover({ src, size = 44, round, className = '' }) {
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      {src && <img src={src} alt="" loading="lazy" decoding="async" />}
+      {src && (
+        <img src={size >= 120 ? hiRes(src) : src} alt="" loading="lazy" decoding="async"
+             onError={(e) => { if (e.currentTarget.src !== src) e.currentTarget.src = src; }} />
+      )}
     </span>
   );
 }

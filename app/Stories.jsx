@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { hiRes } from '@/lib/hires';
 
 const DUR = 7000;
 
@@ -151,7 +152,7 @@ export default function Stories({ slides, label, head, onClose }) {
         onPointerLeave={() => { if (touch.current) { touch.current = null; setHeld(false); } }}
       >
         {slide.photo
-          ? <span key={slide.photo} className="story-photo" style={{ backgroundImage: `url(${slide.photo})` }} aria-hidden="true" />
+          ? <span key={slide.photo} className="story-photo" style={{ backgroundImage: `url(${hiRes(slide.photo)})` }} aria-hidden="true" />
           : slide.bg && <span key={slide.bg} className="story-bg" style={{ backgroundImage: `url(${slide.bg})` }} aria-hidden="true" />}
         <div className="story-bars" aria-hidden="true">
           {inChapter.map(([s, k]) => (

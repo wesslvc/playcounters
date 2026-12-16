@@ -1833,3 +1833,14 @@ form.panel .btn + .btn { margin-left:8px }
 .yr-towers { display:grid; grid-template-columns:1fr 1fr; gap:12px }
 @media (max-width:720px) { .yr-towers { grid-template-columns:1fr } }
 .st-fill.st-fill-end { justify-content:flex-end; padding-bottom:12px }
+.minibars { display:flex; gap:3px; align-items:flex-end; margin-top:14px }
+.minibars span { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; min-width:0 }
+.minibars i { width:100%; background:rgba(255,255,255,.28); border-radius:2px }
+.minibars i[data-hi] { background:#fff }
+.minibars em { font-style:normal; font-size:9.5px; opacity:.5; margin-top:3px }
+.coverstrip { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px }
+.coverstrip:has(button:nth-child(6)) button { flex:0 0 calc(20% - 4.8px) }
+.coverstrip button { flex:1; min-width:0; padding:0; border:0; background:none; cursor:pointer }
+.coverstrip .cover { width:100% !important; height:auto !important; aspect-ratio:1; border-radius:7px }
+.coverstrip .cover.round { border-radius:50% }
+.st-stats.three { grid-template-columns:repeat(3,1fr) }

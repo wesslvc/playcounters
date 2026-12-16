@@ -1,5 +1,7 @@
 'use client';
 
+import { hiRes } from '@/lib/hires';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { artistLine, useCredits } from './useCredits';
 import { useGenres, seedGenres } from './useGenres';
@@ -9,7 +11,7 @@ import { Section, Cover, Stat, Count, dayLabel, shortDay } from './ui';
 import { shareCard } from './share';
 import { Export } from './Replay';
 import Stories, { SK, SH, SSub } from './Stories';
-import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower } from './ReplayExtras';
+import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower, MiniBars, CoverStrip } from './ReplayExtras';
 import { Mark, MARKS } from './Sources';
 
 const KST = 9 * 3600e3;
@@ -374,6 +376,13 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
   const towerPic = (mode) => (r) => (mode === 'tracks' ? coverOf(songCovers, 'tracks', r) : coverOf(artistCovers, 'artists', r));
 
   if (view === 'story') {
+    const no1Months = no1 ? data.months.map((m) => Number((data.rounds?.tracks ?? []).find((r) => r.mo === m.month && r.artist_key === no1.artist_key && r.track_key === no1.track_key)?.plays ?? 0)) : [];
+    const no1Top10 = no1Months.filter(Boolean).length;
+    const no1Peak = no1Months.indexOf(Math.max(0, ...no1Months));
+    const grid = data.clock?.grid ?? [];
+    const gridSum = grid.reduce((a, [, , v]) => a + Number(v), 0) || 1;
+    const lateShare = grid.filter(([, hr]) => hr < 5).reduce((a, [, , v]) => a + Number(v), 0) / gridSum;
+    const weekendShare = grid.filter(([dow]) => dow >= 6).reduce((a, [, , v]) => a + Number(v), 0) / gridSum;
     const peak = data.months.reduce((a, b) => (b.minutes > a.minutes ? b : a), data.months[0]);
     const songRow = (t, i) => (
       <li key={`${t.artist_key}-${t.track_key}`}>
@@ -394,6 +403,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             <p className="st-giant"><Count value={hours(s.minutes)} /><small>시간</small></p>
             <SSub>하루 평균 {perDay}분{vs != null ? ` · 작년보다 ${Math.abs(vs)}% ${vs >= 0 ? '더' : '덜'}` : ''}</SSub>
             {mainShare && <p className="st-meta st-plat"><Mark k={mainShare.k} size={16} /> 주로 {pname(mainShare.k)}에서 · {Math.round(mainShare.share * 100)}%</p>}
+            <MiniBars values={data.months.map((m) => m.minutes)} labels={data.months.map((m) => m.month)} height={64} />
+            <CoverStrip rows={tracks.slice(0, 5)} pic={(r) => coverOf(songCovers, 'tracks', r)} onSelect={onSelect} size={64} />
           </div>
           <div className="st-stats">
             <div><b>{n(s.plays)}</b><span>재생</span></div>
@@ -409,9 +420,17 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={heroImg} size={300} /></button>
           <p className="st-title">{no1.track}</p>
           <p className="st-meta">{artistLine(no1)}</p>
+          {no1Top10 > 0 && (
+            <div className="st-chart">
+              <p className="st-note" style={{ marginTop: 0 }}>달마다 이 노래 재생 · {no1Peak + 1}월에 가장 많이</p>
+              <MiniBars values={no1Months} labels={data.months.map((m) => m.month)} height={56} />
+            </div>
+          )}
           <div className="st-end st-stats">
             <div><b>{n(no1.plays)}회</b><span>재생</span></div>
             <div><b>{no1.days}일</b><span>이 노래를 들은 날</span></div>
+            {no1Top10 > 0 && <div><b>{no1Top10}개월</b><span>월간 Top 10</span></div>}
+            <div><b>{(no1.plays / s.plays * 100).toFixed(1)}%</b><span>올해 재생 중</span></div>
           </div>
         </>
       ) },
@@ -443,7 +462,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="st-mosaic">
             {artists.slice(0, 5).map((a, i) => (
               <button key={a.artist_key} onClick={() => onSelect(target(a))}>
-                {coverOf(artistCovers, 'artists', a) && <img src={coverOf(artistCovers, 'artists', a)} alt="" />}
+                {coverOf(artistCovers, 'artists', a) && <img src={hiRes(coverOf(artistCovers, 'artists', a))} alt="" />}
                 <i>{i + 1}</i>
                 <span><b>{a.artist}</b><em>{n(hours(Number(a.minutes)))}시간 · {n(a.plays)}회</em></span>
               </button>
@@ -539,6 +558,11 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <SK>플랫폼을 오간 흔적</SK>
           <SH small>주 플랫폼이<br />{pstats.switches}번 바뀌었어요</SH>
           <SSub>{platformLine(pstats)}</SSub>
+          <div className="st-stats three" style={{ marginTop: 22 }}>
+            <div><b>{pstats.shares.length}곳</b><span>쓴 플랫폼</span></div>
+            <div><b>{pstats.both}일</b><span>같이 쓴 날</span></div>
+            <div><b>{pstats.bestBoth.days}일</b><span>최장 연속 같이</span></div>
+          </div>
           <div className="st-end"><PlatformTrail stats={pstats} /></div>
         </>
       ) },
@@ -551,6 +575,12 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             <p className="st-meta">Top 10 가수가 차지한 재생</p>
             <div className="yr-meter"><i style={{ width: `${loyal * 100}%` }} /></div>
             <p className="st-note">나머지 {Math.round((1 - loyal) * 100)}%는 {n(Math.max(0, s.artists - 10))}명이 나눠 가졌어요</p>
+            <CoverStrip rows={artists.slice(0, 10)} pic={(r) => coverOf(artistCovers, 'artists', r)} onSelect={onSelect} round size={56} />
+          </div>
+          <div className="st-stats three">
+            <div><b>{n(s.artists)}</b><span>가수</span></div>
+            <div><b>{(s.tracks / Math.max(1, s.artists)).toFixed(1)}곡</b><span>가수당</span></div>
+            <div><b>{(s.plays / Math.max(1, s.tracks)).toFixed(1)}회</b><span>곡당 재생</span></div>
           </div>
           {genreList.length > 0 && <div className="st-end"><Genres rows={genreList.slice(0, 5)} /></div>}
         </>
@@ -582,6 +612,10 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             <div><b>{s.streak.days}일</b><span>최장 연속{s.streak.from ? ` · ${shortDay(s.streak.from)}–${shortDay(s.streak.to)}` : ''}</span></div>
             <div><b>{perDay}분</b><span>하루 평균</span></div>
             {s.prev && <div><b>{vs >= 0 ? '+' : ''}{vs}%</b><span>작년 대비</span></div>}
+            <div><b>{peak.month}월</b><span>가장 많이 들은 달 · {n(hours(peak.minutes))}시간</span></div>
+            <div><b>{Math.max(0, s.span - s.days)}일</b><span>안 들은 날</span></div>
+            {grid.length > 0 && <div><b>{Math.round(lateShare * 100)}%</b><span>새벽 0–5시 재생</span></div>}
+            {grid.length > 0 && <div><b>{Math.round(weekendShare * 100)}%</b><span>주말 재생</span></div>}
           </div>
           <div className="st-end">
             <div className="st-row-cards">

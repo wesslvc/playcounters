@@ -226,3 +226,30 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
     </div>
   );
 }
+
+/** A row of small bars, one per value, the highest picked out. */
+export function MiniBars({ values, labels, height = 44 }) {
+  const max = Math.max(1, ...values);
+  const hi = values.indexOf(Math.max(...values));
+  return (
+    <div className="minibars" style={{ height }} aria-hidden="true">
+      {values.map((v, i) => (
+        <span key={i}><i style={{ height: `${Math.max(v ? 4 : 0, (v / max) * 100)}%` }} data-hi={i === hi || undefined} />{labels && <em>{labels[i]}</em>}</span>
+      ))}
+    </div>
+  );
+}
+
+/** Covers side by side, each pressable. */
+export function CoverStrip({ rows, pic, onSelect, round, size = 52 }) {
+  return (
+    <div className="coverstrip">
+      {rows.map((r, i) => (
+        <button key={i} onClick={() => onSelect?.({ artist: r.artist, track: r.track ?? null, artist_key: r.artist_key, track_key: r.track_key ?? null })}
+                title={r.track ?? r.artist}>
+          <Cover src={pic(r)} size={size} round={round} />
+        </button>
+      ))}
+    </div>
+  );
+}

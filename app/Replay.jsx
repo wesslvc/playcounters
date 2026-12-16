@@ -1,5 +1,7 @@
 'use client';
 
+import { hiRes } from '@/lib/hires';
+
 import { useEffect, useMemo, useState } from 'react';
 import { artistLine, useCredits } from './useCredits';
 import { useGenres, seedGenres } from './useGenres';
@@ -9,7 +11,7 @@ import { Seg, Section, Cover, Stat, Delta, Count, dayLabel } from './ui';
 import { shareCard } from './share';
 import YearReplay from './YearReplay';
 import Stories, { useStoryView, SK, SH, SSub } from './Stories';
-import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower } from './ReplayExtras';
+import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower, CoverStrip } from './ReplayExtras';
 import { Mark, MARKS } from './Sources';
 
 const KST = 9 * 3600e3;
@@ -141,6 +143,8 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
           <p className="st-giant"><Count value={Math.round(s.minutes / 60)} /><small>시간</small></p>
           <SSub>석 달 동안 들은 음악</SSub>
           {main && <p className="st-meta st-plat"><Mark k={main.k} size={16} /> 주로 {pname(main.k)}에서 · {Math.round(main.share * 100)}%</p>}
+          <CoverStrip rows={tracks.slice(0, 5)} pic={img} onSelect={onSelect} size={64} />
+          {s.busiest && <p className="st-note">가장 많이 들은 날 {s.busiest.day.slice(5).replace('-', '/')} · {n(s.busiest.plays)}회 · 하루 평균 {Math.round(s.minutes / s.span)}분</p>}
         </div>
         <div className="st-stats">
           <div><b>{n(s.plays)}</b><span>재생</span></div>
@@ -159,6 +163,8 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         <div className="st-end st-stats">
           <div><b>{n(no1.plays)}회</b><span>재생</span></div>
           <div><b>{no1.days}일</b><span>이 노래를 들은 날</span></div>
+          <div><b>{(no1.plays / Math.max(1, s.plays) * 100).toFixed(1)}%</b><span>분기 재생 중</span></div>
+          <div><b>{(data.rounds?.tracks ?? []).filter((r) => r.yr === data.year && r.artist_key === no1.artist_key && r.track_key === no1.track_key).length}개월</b><span>월간 Top 10</span></div>
         </div>
       </>
     ) },
@@ -186,7 +192,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         <div className="st-mosaic">
           {artists.slice(0, 5).map((a, i) => (
             <button key={a.artist_key} onClick={() => onSelect(target(a))}>
-              {aImg(a) && <img src={aImg(a)} alt="" />}
+              {aImg(a) && <img src={hiRes(aImg(a))} alt="" />}
               <i>{i + 1}</i>
               <span><b>{a.artist}</b><em>{n(a.plays)}회</em></span>
             </button>

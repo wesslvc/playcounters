@@ -7,6 +7,7 @@ import { useCovers, coverOf } from './useCovers';
 import { familyLabel } from '@/lib/genre';
 import { Seg, Section, Cover, Stat, Delta, Count, dayLabel } from './ui';
 import { shareCard } from './share';
+import YearReplay from './YearReplay';
 
 const KST = 9 * 3600e3;
 const Q_MONTHS = { 1: '1–3월', 2: '4–6월', 3: '7–9월', 4: '10–12월' };
@@ -30,7 +31,7 @@ const target = (r) => ({ artist: r.artist, track: r.track ?? null, artist_key: r
  * other service. The playlist needs a permission older logins don't have;
  * the server says so and the button turns into a reconnect.
  */
-function Export({ tracks, year, q }) {
+export function Export({ tracks, name, description }) {
   const [n, setN] = useState(25);
   const [state, setState] = useState(null);
   const pick = tracks.slice(0, n);
@@ -42,8 +43,8 @@ function Export({ tracks, year, q }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: `Replay ${year} Q${q}`,
-          description: `${year}년 ${q}분기 가장 많이 들은 ${pick.length}곡 · playcounters`,
+          name,
+          description: `${description} ${pick.length}곡 · playcounters`,
           items: pick.map((t) => ({ artist: t.artist, track: t.track })),
         }),
       });
@@ -59,7 +60,7 @@ function Export({ tracks, year, q }) {
   async function copy() {
     const text = pick.map((t, i) => `${i + 1}. ${t.track} — ${artistLine(t)}`).join('\n');
     try {
-      await navigator.clipboard.writeText(`Replay ${year} Q${q}\n\n${text}`);
+      await navigator.clipboard.writeText(`${name}\n\n${text}`);
       setState({ copied: true });
     } catch {
       setState({ error: '복사하지 못했습니다.' });
@@ -103,6 +104,15 @@ function Export({ tracks, year, q }) {
  */
 export default function Replay({ source, estimate, calendar, version, onSelect, onContext }) {
   const quarters = useMemo(() => quartersOf(calendar), [calendar]);
+  // the year-end wrap of each year, ahead of its quarters
+  const tabs = useMemo(() => {
+    const out = [];
+    for (const x of quarters) {
+      if (!out.some((t) => t.y === x.y && t.q === 0)) out.push({ y: x.y, q: 0 });
+      out.push(x);
+    }
+    return out;
+  }, [quarters]);
   const [pick, setPick] = useState(null);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -111,16 +121,24 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
   useEffect(() => {
     if (!pick) return;
     const at = (y, m) => new Date(Date.UTC(y, m - 1, 1) - 9 * 3600e3).toISOString();
+    if (!pick.q) {
+      onContext?.({ view: 'replay', from: at(pick.y, 1), to: at(pick.y, 13), mode: 'tracks', label: `${pick.y} Replay` });
+      return;
+    }
     const m0 = (pick.q - 1) * 3 + 1;
     onContext?.({ view: 'replay', from: at(pick.y, m0), to: at(pick.y, m0 + 3), mode: 'tracks', label: `${pick.y} Q${pick.q}` });
   }, [pick, onContext]);
 
   useEffect(() => {
-    if (quarters.length && !quarters.some((x) => pick && x.y === pick.y && x.q === pick.q)) setPick(quarters[0]);
-  }, [quarters, pick]);
+    if (!quarters.length || tabs.some((x) => pick && x.y === pick.y && x.q === pick.q)) return;
+    // December onward, the year's wrap opens first; otherwise the latest quarter
+    const kst = new Date(Date.now() + KST);
+    const wrapTime = kst.getUTCMonth() === 11 || quarters[0].y < kst.getUTCFullYear();
+    setPick(wrapTime ? { y: quarters[0].y, q: 0 } : quarters[0]);
+  }, [quarters, tabs, pick]);
 
   useEffect(() => {
-    if (!pick) return;
+    if (!pick || !pick.q) return;
     const ctl = new AbortController();
     setData(null);
     setError(null);
@@ -170,19 +188,23 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
   return (
     <section className="view replay">
       <div className="quarters" role="tablist" aria-label="분기">
-        {quarters.map((x) => (
+        {tabs.map((x) => (
           <button key={`${x.y}-${x.q}`} role="tab" aria-selected={pick?.y === x.y && pick?.q === x.q}
-                  onClick={() => setPick(x)}>
-            <b>{x.y} Q{x.q}</b>
-            <span>{isLive(x) ? '진행 중' : Q_MONTHS[x.q]}</span>
+                  className={x.q ? undefined : 'yr-tab'} onClick={() => setPick(x)}>
+            <b>{x.q ? `${x.y} Q${x.q}` : `${x.y} Replay`}</b>
+            <span>{x.q ? (isLive(x) ? '진행 중' : Q_MONTHS[x.q]) : '연말결산'}</span>
           </button>
         ))}
       </div>
 
-      {error && <p className="err">{error}</p>}
-      {!error && !data && <div className="skeleton tall"><i /><i /><i /></div>}
+      {pick && !pick.q && (
+        <YearReplay year={pick.y} source={source} estimate={estimate} version={version} onSelect={onSelect} />
+      )}
 
-      {data && (
+      {pick?.q > 0 && error && <p className="err">{error}</p>}
+      {pick?.q > 0 && !error && !data && <div className="skeleton tall"><i /><i /><i /></div>}
+
+      {pick?.q > 0 && data && (
         <>
           <div className="replay-hero">
             <span className="replay-bg" style={heroImg ? { backgroundImage: `url(${heroImg})` } : undefined} aria-hidden="true" />
@@ -227,7 +249,7 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
           )}
 
           <Section title="Top Songs" />
-          <Export tracks={tracks} year={data.year} q={data.q} />
+          <Export tracks={tracks} name={`Replay ${data.year} Q${data.q}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} />
           <ol className="ranks">
             {tracks.slice(0, shown).map((t, i) => {
               const before = data.prevRank[`${t.artist_key}\u0000${t.track_key}`];

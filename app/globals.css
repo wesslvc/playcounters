@@ -1737,3 +1737,33 @@ form.panel .btn + .btn { margin-left:8px }
 .story-stage .yr-axis { font-size:12.5px }
 .story-stage .yr-run-line { stroke-width:2.5 }
 .st-list.plain button { grid-template-columns:60px minmax(0,1fr) }
+
+/* where a row's plays were heard */
+.srcs { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:12px; font-weight:600; color:var(--ink-2); font-variant-numeric:tabular-nums }
+.src { display:inline-flex; align-items:center; gap:5px }
+.src svg { width:13px; height:13px; flex:none }
+.row-srcs { grid-column:3 / 5; margin-top:8px }
+
+/* full screen: the card is all there is */
+.story { position:fixed; inset:0; z-index:80; display:flex; flex-direction:column; background:#000; color:#fff;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); animation:fade .2s ease-out }
+.story-head { display:flex; align-items:center; gap:8px; padding:8px 10px 6px 14px; flex:none; min-height:48px }
+.story-head-in { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px }
+.story .story-ch { margin:0; padding:0 }
+.story-head .chip { background:rgba(255,255,255,.1); border-color:transparent; color:rgba(255,255,255,.8) }
+.story-head .chip[aria-pressed="true"] { background:#fff; color:#000 }
+.story-close { flex:none; display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; cursor:pointer }
+.story-close svg { width:18px; height:18px }
+.story-periods { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none }
+.story-periods::-webkit-scrollbar { display:none }
+.story-periods button { flex:none; height:32px; padding:0 12px; border-radius:999px; border:0; background:rgba(255,255,255,.1); color:rgba(255,255,255,.8); font:inherit; font-size:13px; font-weight:650; cursor:pointer; white-space:nowrap }
+.story-periods button[aria-pressed="true"] { background:#fff; color:#000 }
+.story .story-wrap { flex:1; min-height:0; padding:4px 12px 14px }
+.story .story-stage { height:100%; width:auto; max-width:100%; min-height:0; aspect-ratio:9/16; box-shadow:none }
+.story .story-nav { background:rgba(255,255,255,.1); border-color:transparent; color:#fff }
+.story .story-loading { flex:1; display:grid; place-items:center; color:rgba(255,255,255,.6); font-size:14px }
+@media (max-width:640px) {
+  .story .story-wrap { padding:0 }
+  .story .story-stage { width:100%; height:100%; aspect-ratio:auto; border-radius:18px 18px 0 0 }
+  .story .story-body { inset:58px 20px 22px }
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import Sources from './Sources';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rowKey } from '@/lib/keys';
 import { artistColor, familyLabel } from '@/lib/genre';
@@ -514,6 +515,7 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
                       </span>
                     )}
                     {showSpan && <Strip days={data.daily} item={r} color={artistColor(r.artist)} />}
+                    <Sources src={r.src} className="row-srcs" />
                   </button>
                 </li>
               );

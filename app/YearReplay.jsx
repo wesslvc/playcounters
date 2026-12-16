@@ -305,7 +305,7 @@ function Genres({ rows }) {
 const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
 const local = (at) => new Date(new Date(at).getTime() + KST).toISOString();
 
-export default function YearReplay({ year, source, estimate, version, onSelect, view = 'list' }) {
+export default function YearReplay({ year, source, estimate, version, onSelect, view = 'list', storyHead, onStoryClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [shown, setShown] = useState(10);
@@ -337,7 +337,11 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
   const genreList = useMemo(() => genreRows(artists, genres), [artists, genres]);
 
   if (error) return <p className="err">{error}</p>;
-  if (!data) return <div className="skeleton tall"><i /><i /><i /></div>;
+  if (!data) {
+    return view === 'story'
+      ? <Stories slides={[]} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />
+      : <div className="skeleton tall"><i /><i /><i /></div>;
+  }
 
   const s = data.summary;
   if (!s.plays) return <p className="empty">{year}년에는 아직 기록이 없어요.</p>;
@@ -564,7 +568,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         </>
       ) },
     ].filter(Boolean);
-    return <Stories slides={slides} label={`${year} Replay`} />;
+    return <Stories slides={slides} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
   }
 
   return (

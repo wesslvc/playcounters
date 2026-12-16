@@ -99,6 +99,18 @@ export async function GET(req) {
       prevReady = true;
     }
   }
+  // each row's plays by service, for the marks under it
+  if (rows.length) {
+    const srcs = await rpcAll('item_sources', {
+      p_user: userId, p_from: from, p_to: to, p_mode: mode,
+      p_artists: [...new Set(rows.map((r) => r.artist_key))],
+    }, MAX_LIMIT);
+    if (!srcs.error) {
+      const k = (r) => `${r.artist_key}\u0000${r.track_key ?? ''}`;
+      const at = new Map((srcs.data ?? []).map((x) => [k(x), { spotify: x.spotify, apple: x.apple, youtube: x.youtube }]));
+      for (const r of rows) r.src = at.get(k(r)) ?? null;
+    }
+  }
   const days = daily.data || [];
   const genres = await genresFor(rows.map((r) => r.artist));
 

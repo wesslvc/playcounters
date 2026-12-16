@@ -99,7 +99,7 @@ export function Export({ tracks, name, description }) {
 }
 
 /** One quarter as story cards. */
-function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estimate, topGenre, onSelect }) {
+function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estimate, topGenre, onSelect, head, onClose }) {
   const s = data.summary;
   const no1 = tracks[0];
   const a1 = artists[0];
@@ -252,7 +252,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
       </>
     ) },
   ].filter(Boolean);
-  return <Stories slides={slides} label={`Replay ${label}`} />;
+  return <Stories slides={slides} label={`Replay ${label}`} head={head} onClose={onClose} />;
 }
 
 /**
@@ -339,6 +339,16 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
 
   const now = new Date(Date.now() + KST);
   const isLive = (x) => x.y === now.getUTCFullYear() && x.q === Math.ceil((now.getUTCMonth() + 1) / 3);
+  const closeStory = () => setView('list');
+  const periodHead = (
+    <div className="story-periods" role="tablist" aria-label="기간">
+      {tabs.map((x) => (
+        <button key={`${x.y}-${x.q}`} aria-pressed={pick?.y === x.y && pick?.q === x.q} onClick={() => setPick(x)}>
+          {x.q ? `${x.y} Q${x.q}` : `${x.y} Replay`}
+        </button>
+      ))}
+    </div>
+  );
   const s = data?.summary;
   const no1 = tracks[0];
   const heroImg = coverOf(songCovers, 'tracks', no1);
@@ -361,13 +371,14 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
       </div>
 
       {pick && !pick.q && (
-        <YearReplay year={pick.y} source={source} estimate={estimate} version={version} onSelect={onSelect} view={view} />
+        <YearReplay year={pick.y} source={source} estimate={estimate} version={version} onSelect={onSelect} view={view}
+                    storyHead={periodHead} onStoryClose={closeStory} />
       )}
 
-      {pick?.q > 0 && data && view === 'story' && (
+      {pick?.q > 0 && view === 'story' && (data ? (
         <QuarterStories data={data} tracks={tracks} artists={artists} songCovers={songCovers} artistCovers={artistCovers}
-                        estimate={estimate} topGenre={topGenre} onSelect={onSelect} />
-      )}
+                        estimate={estimate} topGenre={topGenre} onSelect={onSelect} head={periodHead} onClose={closeStory} />
+      ) : !error && <Stories slides={[]} label={`${pick.y} Q${pick.q}`} head={periodHead} onClose={closeStory} />)}
 
       {pick?.q > 0 && error && <p className="err">{error}</p>}
       {pick?.q > 0 && !error && !data && <div className="skeleton tall"><i /><i /><i /></div>}

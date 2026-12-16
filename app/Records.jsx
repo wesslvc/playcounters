@@ -250,7 +250,7 @@ function ClubRoster({ def, list, covers, onSelect }) {
 }
 
 /** The record book as story cards: a chapter per group, a card per record. */
-function AwardStories({ records, covers, onSelect }) {
+function AwardStories({ records, covers, onSelect, onClose }) {
   const me = records.me ?? {};
   const mode = (h) => (h.track ? 'tracks' : 'artists');
   const pic = (h) => coverOf(covers[mode(h)], mode(h), h);
@@ -364,7 +364,7 @@ function AwardStories({ records, covers, onSelect }) {
       });
     }
   }
-  return <Stories slides={slides} label="Awards" />;
+  return <Stories slides={slides} label="Awards" onClose={onClose} />;
 }
 
 /**
@@ -414,7 +414,7 @@ export default function Records({ source, estimate, version, calendar, onSelect,
     return (
       <section className="view records">
         {toggle}
-        <AwardStories records={records} covers={covers} onSelect={onSelect} />
+        <AwardStories records={records} covers={covers} onSelect={onSelect} onClose={() => setView('list')} />
       </section>
     );
   }

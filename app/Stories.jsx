@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const DUR = 7000;
 
@@ -10,11 +11,15 @@ const DUR = 7000;
  * They move on by themselves until the last. Anything inside a card that can
  * be pressed — a song, a chart — keeps its own taps.
  *
+ * Full screen, over everything: the card as large as the screen allows
+ * (all of it on a phone), with `head` (a period picker, say) and a close
+ * button above it.
+ *
  * slides: [{ key, bg?, chapter?, dur?, node }]. With chapters, the bars at the
  * top count the cards of the current chapter, and the chapters are listed
  * above the card to jump between.
  */
-export default function Stories({ slides, label }) {
+export default function Stories({ slides, label, head, onClose }) {
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
   const [held, setHeld] = useState(false);
@@ -60,6 +65,21 @@ export default function Stories({ slides, label }) {
     return () => window.removeEventListener('keydown', key);
   }, [at, go]);
 
+  const [mounted, setMounted] = useState(false);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // a different story (another period) starts from its first card
+  useEffect(() => { setI(0); setT(0); }, [label]);
+  useEffect(() => {
+    setMounted(true);
+    const html = document.documentElement;
+    const was = html.style.overflow;
+    html.style.overflow = 'hidden';
+    const esc = (e) => { if (e.key === 'Escape') close.current?.(); };
+    window.addEventListener('keydown', esc);
+    return () => { html.style.overflow = was; window.removeEventListener('keydown', esc); };
+  }, []);
+
   const chapters = useMemo(() => {
     const out = [];
     slides.forEach((s, k) => { if (s.chapter && !out.some((c) => c.name === s.chapter)) out.push({ name: s.chapter, start: k }); });
@@ -80,16 +100,27 @@ export default function Stories({ slides, label }) {
     if (e.clientX - r.left < r.width * 0.32) go(at - 1); else go(at + 1);
   };
 
-  if (!slide) return null;
-  return (
-    <div className="story" aria-roledescription="스토리" aria-label={label}>
-      {chapters.length > 1 && (
-        <nav className="story-ch" aria-label="부문">
-          {chapters.map((c) => (
-            <button key={c.name} className="chip" aria-pressed={c.name === chapter} onClick={() => go(c.start)}>{c.name}</button>
-          ))}
-        </nav>
-      )}
+  if (!mounted) return null;
+  return createPortal(
+    <div className="story" role="dialog" aria-modal="true" aria-roledescription="스토리" aria-label={label}>
+      <div className="story-head">
+        <div className="story-head-in">
+          {head}
+          {chapters.length > 1 && (
+            <nav className="story-ch" aria-label="부문">
+              {chapters.map((c) => (
+                <button key={c.name} className="chip" aria-pressed={c.name === chapter} onClick={() => go(c.start)}>{c.name}</button>
+              ))}
+            </nav>
+          )}
+        </div>
+        {onClose && (
+          <button className="story-close" onClick={onClose} aria-label="닫고 목록으로">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+          </button>
+        )}
+      </div>
+      {!slide ? <div className="story-loading">{label ? `${label} 불러오는 중…` : '불러오는 중…'}</div> : (
       <div className="story-wrap">
       <button className="story-nav prev" onClick={() => go(at - 1)} disabled={at === 0} aria-label="이전">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -139,8 +170,9 @@ export default function Stories({ slides, label }) {
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       </div>
-      <p className="story-hint">카드 오른쪽을 누르면 다음, 왼쪽은 이전 · 꾹 누르면 멈춤</p>
-    </div>
+      )}
+    </div>,
+    document.body,
   );
 }
 

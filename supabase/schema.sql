@@ -2129,3 +2129,31 @@ create table if not exists track_features (
   fetched_at timestamptz not null default now()
 );
 alter table track_features enable row level security;
+
+-- ---------- plays by service ----------
+-- Each listed artist's (and their songs') counted plays split by where they
+-- were heard: Spotify (live + import), Apple Music (ListenBrainz or
+-- Last.fm), YouTube.
+create or replace function item_sources(
+  p_user uuid,
+  p_from timestamptz,
+  p_to   timestamptz,
+  p_mode text default 'tracks',
+  p_artists text[] default '{}'
+)
+returns table (artist_key text, track_key text, spotify int, apple int, youtube int)
+language sql stable
+set search_path = public, pg_temp
+as $$
+  select p.artist_key,
+         case when p_mode = 'artists' then null else p.track_key end as track_key,
+         count(*) filter (where p.source in ('live', 'import'))::int        as spotify,
+         count(*) filter (where p.source in ('listenbrainz', 'lastfm'))::int as apple,
+         count(*) filter (where p.source = 'youtube')::int                  as youtube
+  from plays p
+  where p.user_id = p_user
+    and p.played_at >= p_from and p.played_at < p_to
+    and (p.ms_played >= 30000 or p.source = 'youtube')
+    and p.artist_key = any(p_artists)
+  group by 1, 2;
+$$;

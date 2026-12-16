@@ -877,14 +877,14 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     // already playing
     const firstRec = slides.find((x) => x.key.startsWith('rec-'))?.key;
     const BRIDGES = {
-      songs: '올해 가장 많이 돌린 노래들',
-      chase: '1위 자리를 노린 곡이 있었어요',
-      tower: `매달 그랑프리가 열렸어요\n${rounds.length}라운드의 결과는`,
-      artist: '올해 가장 많이 들은 가수는',
+      songs: '올해 제일 많이 들은 노래,\n기억나요?',
+      chase: '1위가 쉽게 정해진 건\n아니었어요',
+      tower: `매달 그랑프리가 열렸어요\n${rounds.length}번의 레이스, 순위는 어떻게 바뀌었을까요`,
+      artist: '그리고 올해\n가장 오래 함께한 목소리',
       days: '얼마나 자주 들었을까요',
-      new: '새로 만난 것들도 있었죠',
-      [firstRec]: '올해 새로 쓴 기록들',
-      outro: `${year}년을 한 장에 담으면`,
+      new: '올해 처음 만난\n노래들도 있었죠',
+      [firstRec]: '그러다\n기록이 새로 쓰였어요',
+      outro: `${year}년을\n한 장에 담으면`,
     };
     const withBridges = [];
     for (const sl of slides) {
@@ -893,7 +893,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         withBridges.push({
           key: `bridge-${sl.key}`, dur: 2600, bg: sl.bg ?? sl.photo, bridge: true,
           song: sl.song ?? sl.songs?.[0], songs: sl.songs, keep: sl.keep, about: Boolean(sl.song ?? sl.songs?.[0]),
-          node: <div className="st-bridge"><p>{line.split('\n').map((t, i) => <span key={i}>{t}</span>)}</p></div>,
+          node: <div className={`st-bridge${sl.key === 'tower' ? ' two' : ''}`}><p>{line.split('\n').map((t, i) => <span key={i}>{t}</span>)}</p></div>,
         });
       }
       withBridges.push(sl);

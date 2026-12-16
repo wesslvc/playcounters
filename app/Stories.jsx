@@ -130,6 +130,9 @@ function useStorySound(slides, at, open) {
   const current = useRef(null); // key of the song playing
   const startedAt = useRef(0);
   const swap = useRef(null); // the change of song under way
+  const tired = useRef(false); // played its time: changes at the next card
+  const [veil, setVeil] = useState(false); // the card waits while the song changes
+  const [coming, setComing] = useState(null); // the song it changes to
   const switching = useRef(false);
   const atRef = useRef(at);
   atRef.current = at;
@@ -160,10 +163,11 @@ function useStorySound(slides, at, open) {
           const h0 = heard.current.get(current.current);
           const long = h0 && d.currentTime - (h0.from ?? 0) > MAX_PLAY;
           const ending = d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4;
-          if (long || ending) {
+          if (long) tired.current = true; // (acted on at the next card, not mid-card)
+          if (ending) {
             const h = heard.current.get(current.current);
             if (h) h.done = true;
-            playNext.current(0, Boolean(ending));
+            playNext.current(0, true);
           }
         };
         d.addEventListener('timeupdate', near);
@@ -189,7 +193,7 @@ function useStorySound(slides, at, open) {
   const onRef = useRef(on);
   onRef.current = on;
   // change to `song`: the one playing eases out, then this one eases in
-  const playSong = (song, then) => {
+  const playSong = (song, then, comesIn) => {
     const k = songKey(song);
     switching.current = true;
     fetchPreview(song).then((p) => {
@@ -202,6 +206,7 @@ function useStorySound(slides, at, open) {
       live.current = live.current === 0 ? 1 : 0;
       current.current = k;
       startedAt.current = performance.now();
+      tired.current = false;
       const h = heard.current.get(k) ?? { pos: 0, done: false };
       h.from = h.pos;
       heard.current.set(k, h);
@@ -213,9 +218,11 @@ function useStorySound(slides, at, open) {
       if (h.pos) { if (next.readyState >= 1) seek(); else next.addEventListener('loadedmetadata', seek, { once: true }); }
       // named as in the listening history (집에 돌아가는 길 stays itself), not as the catalog spells it
       const name = { artist: song.track ? song.artist : p.artist, track: song.track ?? p.track };
+      setComing(name);
       const come = () => {
         if (swap.current !== token) return; // another change took over
         setNow(name);
+        comesIn?.();
         start(next).then(() => fade(next, VOL, FADE_IN))
           .catch(() => setBlocked(true)).finally(() => { switching.current = false; });
       };
@@ -262,15 +269,22 @@ function useStorySound(slides, at, open) {
   const lead = slide?.about ? songKey(slide.song) : '';
   const belongs = !slide || slide.keep
     || (lead && fresh(lead) ? lead === current.current : listOf(slide).some((x) => songKey(x) === current.current));
+  // A change of song always gets its time: the card holds back (its clock
+  // stopped) while the old song eases out, and comes in as the new one rises.
   useEffect(() => {
-    if (!open || !on || belongs) return undefined;
-    // right with the card (a beat later if a song only just came in)
+    const needs = !belongs || (tired.current && !slide?.keep);
+    if (!open || !on || !needs || blocked) return undefined;
+    const pick = choose(at, tired.current ? current.current : null, true);
+    if (!pick || songKey(pick) === current.current) return undefined;
+    let done = false;
+    const lift = () => { if (!done) { done = true; setVeil(false); } };
     const t = setTimeout(() => {
       if (atRef.current !== at) return;
-      const pick = choose(at, null, true);
-      if (pick && songKey(pick) !== current.current) playSong(pick);
-    }, !current.current ? 150 : Math.max(250, 2500 - (performance.now() - startedAt.current)));
-    return () => clearTimeout(t);
+      if (current.current) setVeil(true);
+      playSong(pick, (ok) => { if (!ok) lift(); }, () => setTimeout(lift, 500));
+    }, 120);
+    const cap = setTimeout(lift, 4000); // never stuck behind a slow preview
+    return () => { clearTimeout(t); clearTimeout(cap); lift(); };
   }, [at, belongs, on, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the next run's song, loaded ahead
@@ -299,7 +313,7 @@ function useStorySound(slides, at, open) {
       return nv;
     });
   }, [tryPlay]);
-  return { on, blocked, now, toggle, unlock: () => { if (on && (blocked || !running())) tryPlay(); } };
+  return { on, blocked, now, veil, coming, toggle, unlock: () => { if (on && (blocked || !running())) tryPlay(); } };
 }
 
 export default function Stories({ slides, label, head, onClose }) {
@@ -323,8 +337,9 @@ export default function Stories({ slides, label, head, onClose }) {
   }, [at, slides]);
   useEffect(() => { if (i > n - 1) go(n - 1); }, [i, n, go]);
 
+  const sound = useStorySound(slides, at, Boolean(slides.length));
   // the clock that moves the cards on
-  const running = auto && !held && at < n - 1;
+  const running = auto && !held && !sound.veil && at < n - 1;
   useEffect(() => {
     if (!running) return undefined;
     let raf;
@@ -357,7 +372,6 @@ export default function Stories({ slides, label, head, onClose }) {
   }, [at, go]);
 
   const [mounted, setMounted] = useState(false);
-  const sound = useStorySound(slides, at, Boolean(slides.length));
   const close = useRef(onClose);
   close.current = onClose;
   // a different story (another period) starts from its first card
@@ -466,7 +480,10 @@ export default function Stories({ slides, label, head, onClose }) {
               : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor" /></svg>}
           </button>
         </div>
-        <div key={slide.key} ref={body} className="story-body"><StoryClock.Provider value={clock}>{slide.node}</StoryClock.Provider></div>
+        <div key={slide.key} ref={body} className={`story-body${sound.veil ? ' veiled' : ''}`}><StoryClock.Provider value={clock}>{slide.node}</StoryClock.Provider></div>
+        {sound.veil && sound.coming && (
+          <div className="story-next" aria-hidden="true"><i>♪</i><b>{sound.coming.track}</b><em>{sound.coming.artist}</em></div>
+        )}
       </div>
       <button className="story-nav next" onClick={() => go(at + 1)} disabled={at === n - 1} aria-label="다음">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>

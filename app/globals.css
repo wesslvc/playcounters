@@ -1948,3 +1948,10 @@ form.panel .btn + .btn { margin-left:8px }
 .sw-foot { display:flex; align-items:center; justify-content:space-between; gap:10px }
 .sw-foot span { font-size:12px; font-weight:700; opacity:.6 }
 .sw-foot .st-share { margin:0 }
+/* a breath between parts: one line, slowly in */
+.st-bridge { flex:1; display:flex; align-items:center; justify-content:center; text-align:center }
+.st-bridge p { margin:0; font-size:26px; font-weight:850; letter-spacing:-.02em; line-height:1.3; display:flex; flex-direction:column; gap:6px }
+.st-bridge span { animation:bridge-in 1.1s cubic-bezier(.2,.7,.2,1) both }
+.st-bridge span + span { animation-delay:.45s; font-size:18px; font-weight:700; opacity:.75 }
+@keyframes bridge-in { from { opacity:0; transform:translateY(12px); filter:blur(8px) } to { opacity:1; transform:none; filter:none } }
+@media (prefers-reduced-motion: reduce) { .st-bridge span { animation:none } }

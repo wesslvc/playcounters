@@ -872,7 +872,33 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       } else if (shows[sl.key]) sl.songs = shows[sl.key];
       else sl.keep = true; // platforms, the trail: nothing to match
     }
-    return <Stories slides={slides} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
+    // a short line before each part, the way a story takes a breath: the next
+    // part's song comes in under it, so the cards after it open with the music
+    // already playing
+    const firstRec = slides.find((x) => x.key.startsWith('rec-'))?.key;
+    const BRIDGES = {
+      songs: '올해 가장 많이 돌린 노래들',
+      chase: '1위 자리를 노린 곡이 있었어요',
+      tower: `매달 그랑프리가 열렸어요\n${rounds.length}라운드의 결과는`,
+      artist: '올해 가장 많이 들은 가수는',
+      days: '얼마나 자주 들었을까요',
+      new: '새로 만난 것들도 있었죠',
+      [firstRec]: '올해 새로 쓴 기록들',
+      outro: `${year}년을 한 장에 담으면`,
+    };
+    const withBridges = [];
+    for (const sl of slides) {
+      const line = BRIDGES[sl.key];
+      if (line) {
+        withBridges.push({
+          key: `bridge-${sl.key}`, dur: 2600, bg: sl.bg ?? sl.photo, bridge: true,
+          song: sl.song ?? sl.songs?.[0], songs: sl.songs, keep: sl.keep, about: Boolean(sl.song ?? sl.songs?.[0]),
+          node: <div className="st-bridge"><p>{line.split('\n').map((t, i) => <span key={i}>{t}</span>)}</p></div>,
+        });
+      }
+      withBridges.push(sl);
+    }
+    return <Stories slides={withBridges} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
   }
 
   return (

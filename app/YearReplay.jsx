@@ -468,13 +468,15 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     // each lead is a song the card itself shows: never one from off screen
     music.intro = pickExact(no1); // the song of the year, its card and the top list
     music.chase = pickExact(no2);
-    music.tower = pickExact(champ && byKey(champ), standings(rt, kOf).slice(0, 3).map(byKey));
+    // the symbols stay what they are, even if another card has the song too
+    music.months = S(peak?.top && byKey(peak.top));
+    music.tower = S(champ && byKey(champ)) ?? pickExact(standings(rt, kOf).slice(0, 3).map(byKey));
     music.artist = pickExact(byArtist(a1).slice(0, 8));
     music['tower-a'] = pickExact(champA && byArtist(champA).slice(0, 4), standings(rt, (r) => r.artist_key).slice(1, 3).flatMap((r) => byArtist(r).slice(0, 2)));
-    music.months = pickExact(peak?.top && byKey(peak.top));
     music.days = pickExact(steady, tracks.slice(0, 30).sort((x, y) => y.days - x.days).slice(0, 5));
     music.new = pickExact(data.debuts.top.slice(0, 3).map((t) => byKey(t) ?? t));
     music.albums = pickExact(data.albums.slice(0, 1).flatMap(onAlbum));
+    music.records = pickExact(data.first && byKey(data.first), data.last && byKey(data.last));
     // records set this year, one card each: the record, its number, and where it
     // stands in the all-time table
     const recCards = [];
@@ -771,7 +773,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           ),
         };
       }),
-      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), node: (
+      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: music.records, node: (
         <>
           <SK>올해의 기록</SK>
           <div className="st-stats" style={{ marginTop: 18, borderTop: 0, paddingTop: 0 }}>
@@ -849,7 +851,9 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     const rank = (k) => { const i = ORDER.indexOf(k); return i >= 0 ? i : k === 'outro' ? 99 : k === 'records' ? 98 : 50; };
     slides.sort((x, y) => rank(x.key) - rank(y.key));
     for (const sl of slides) {
-      sl.about = ['song', 'chase'].includes(sl.key) || (sl.key.startsWith('rec-') && Boolean(sl.song?.track));
+      // cards with a song that stands for them — the September winner on the
+      // month card, the champion on the tower — bring that song in
+      sl.about = ['song', 'chase', 'months', 'tower', 'days', 'new', 'records'].includes(sl.key) || (sl.key.startsWith('rec-') && Boolean(sl.song?.track));
       if (sl.key.startsWith('rec-')) {
         const c = recs.find((x) => `rec-${x.def.key}` === sl.key);
         sl.songs = L(c.mine.map((f) => (f.h.track ? byKey(f.h) ?? f.h : byArtist(f.h).slice(0, 3))));

@@ -23,11 +23,11 @@ export const useStoryClock = () => useContext(StoryClock);
  *
  * Each card can name a song (`song`: { artist, track } for that song, or
  * { artist, artist_key, album? } for the listener's most played by them):
- * the music plays each preview through and then moves on to the song of the
- * card that's up (or the next one ahead), so turning cards never cuts a song
- * off. Sound can be turned off; the choice is kept.
+ * that song plays through the run of cards it leads, then crossfades into the
+ * next run's. `fill`: more songs for when a run outlasts its own. Sound can be
+ * turned off; the choice is kept.
  *
- * slides: [{ key, bg?, photo?, chapter?, dur?, song?, node }]. `photo` fills the card
+ * slides: [{ key, bg?, photo?, chapter?, dur?, song?, node }], fill?: [song]. `photo` fills the card
  * sharp (an artist's picture, say); `bg` is blurred behind. With chapters, the bars at the
  * top count the cards of the current chapter, and the chapters are listed
  * above the card to jump between.
@@ -97,7 +97,7 @@ function warm(url) {
   if (warmed.size > 12) warmed.delete(warmed.keys().next().value);
 }
 
-function useStorySound(slides, at, open) {
+function useStorySound(slides, fill, at, open) {
   // two players, crossfaded: the one playing and the one coming in
   const decks = useRef(null);
   const live = useRef(0);
@@ -107,22 +107,23 @@ function useStorySound(slides, at, open) {
   useEffect(() => {
     try { if (localStorage.getItem('pc-sound') === 'off') setOn(false); } catch { /* private mode */ }
   }, []);
-  // the music runs like a radio under the cards: a song plays out its whole
-  // preview, then crossfades into the next — the one for the card up now, or
-  // the closest one ahead — never cut off by turning a card, never twice
+  // The cards come in runs, each led by a card naming its song: that song
+  // plays while you're in its run, and crossfades into the next run's song
+  // when you get there. A run that outlasts its song moves on to one of the
+  // `fill` songs. Holding or flicking cards never cuts the music; going back
+  // picks a song up where it was left, and a song that has played out is
+  // not started again.
   const slidesRef = useRef(slides);
   slidesRef.current = slides;
+  const fillRef = useRef(fill);
+  fillRef.current = fill;
+  const heard = useRef(new Map()); // song key -> { pos, done }
+  const current = useRef(null); // key of the song playing
+  const switching = useRef(false);
+  const runSong = (k0) => { for (let k = k0; k >= 0; k -= 1) if (slidesRef.current[k]?.song) return slidesRef.current[k].song; return null; };
   const atRef = useRef(at);
   atRef.current = at;
-  const played = useRef(new Set());
-  const switching = useRef(false);
-  const nextSong = () => {
-    const sl = slidesRef.current;
-    const order = [...sl.slice(atRef.current), ...sl.slice(0, atRef.current)];
-    for (const s of order) if (s?.song && !played.current.has(songKey(s.song))) return s.song;
-    played.current.clear(); // heard them all: go round again
-    return order.find((s) => s?.song)?.song ?? null;
-  };
+  const runKey = songKey(runSong(at));
 
   const ctx = useRef(null);
   const deck = () => {
@@ -138,10 +139,14 @@ function useStorySound(slides, at, open) {
           ctx.current.createMediaElementSource(d).connect(g).connect(ctx.current.destination);
           d._gain = g;
         }
-        // near the end of a preview, the next song comes in over it
+        // near the end of a song, the next one comes in over it
         const near = () => {
           if (d !== decks.current[live.current] || switching.current) return;
-          if (d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4) advance.current();
+          if (d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4) {
+            const h = heard.current.get(current.current);
+            if (h) h.done = true;
+            playNext.current();
+          }
         };
         d.addEventListener('timeupdate', near);
         d.addEventListener('ended', near);
@@ -159,55 +164,82 @@ function useStorySound(slides, at, open) {
   const tryPlay = useCallback(() => {
     const a = decks.current?.[live.current];
     ctx.current?.resume?.();
-    if (!a?.src) { advance.current(); return; }
+    if (!a?.src) { playNext.current(); return; }
     a.play().then(() => (ctx.current?.resume?.() ?? Promise.resolve())).then(() => { setBlocked(!running()); fade(a, VOL, 500); }).catch(() => setBlocked(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onRef = useRef(on);
   onRef.current = on;
-  const advance = useRef(() => {});
-  advance.current = (tries = 0) => {
-    if (!onRef.current || tries > 4) return;
-    const song = nextSong();
-    if (!song) return;
+  // crossfade into `song`, from where it was left if it was cut short before
+  const playSong = (song, then) => {
+    const k = songKey(song);
     switching.current = true;
-    played.current.add(songKey(song));
     fetchPreview(song).then((p) => {
-      if (!onRef.current) { switching.current = false; return; }
-      if (!p?.url) { switching.current = false; advance.current(tries + 1); return; }
+      if (!onRef.current || !p?.url) { switching.current = false; then?.(Boolean(p?.url)); return; }
       const [d0, d1] = deck();
       const playing = live.current === 0 ? d0 : d1;
       const next = live.current === 0 ? d1 : d0;
+      const was = heard.current.get(current.current);
+      if (was && !playing.paused) was.pos = playing.currentTime;
       live.current = live.current === 0 ? 1 : 0;
+      current.current = k;
+      const h = heard.current.get(k) ?? { pos: 0, done: false };
+      heard.current.set(k, h);
       next.src = p.url;
       setLevel(next, 0);
-      try { next.currentTime = 0; } catch { /* not loaded yet */ }
+      const seek = () => { try { next.currentTime = h.pos; } catch { /* not loaded yet */ } };
+      if (h.pos) { if (next.readyState >= 1) seek(); else next.addEventListener('loadedmetadata', seek, { once: true }); }
       setNow({ artist: p.artist, track: p.track });
       start(next).then(() => {
         fade(next, VOL, XFADE);
         if (!playing.paused) fade(playing, 0, XFADE).then((done) => { if (done) playing.pause(); });
       }).catch(() => setBlocked(true)).finally(() => { switching.current = false; });
-      // have the one after ready
-      const after = nextSong();
-      if (after) fetchPreview(after).then((q) => warm(q?.url));
+      then?.(true);
+    });
+  };
+  const fresh = (k) => { const h = heard.current.get(k); return !h || (!h.done && h.pos < 22); };
+  const playNext = useRef(() => {});
+  playNext.current = (tries = 0) => {
+    if (!onRef.current || tries > 5) return;
+    const own = runSong(atRef.current);
+    const reserved = new Set(slidesRef.current.filter((x) => x?.song).map((x) => songKey(x.song)));
+    const pick = own && songKey(own) !== current.current && fresh(songKey(own))
+      ? own
+      : (fillRef.current ?? []).find((f) => f && !reserved.has(songKey(f)) && !heard.current.has(songKey(f)))
+        // no fill left: bring in the next run's song a little early
+        ?? slidesRef.current.slice(atRef.current + 1).map((x) => x?.song).find((x) => x && !heard.current.has(songKey(x)));
+    if (!pick) return;
+    playSong(pick, (ok) => {
+      if (!ok) { heard.current.set(songKey(pick), { pos: 0, done: true }); playNext.current(tries + 1); }
     });
   };
 
-  // opening (or sound back on) starts the music; sound off fades it out
+  // a new run of cards brings its song in — once you've stopped on it
   useEffect(() => {
-    if (!open) return undefined;
-    const [d0, d1] = deck();
-    const cur = live.current === 0 ? d0 : d1;
-    if (!on) {
-      fade(cur, 0, 500).then((done) => { if (done) cur.pause(); });
-      return undefined;
+    if (!open || !on || !runKey || runKey === current.current) return undefined;
+    if (!fresh(runKey) && current.current) return undefined; // played out already: keep what's on
+    const t = setTimeout(() => {
+      const song = runSong(atRef.current);
+      if (song && songKey(song) === runKey && runKey !== current.current) playSong(song);
+    }, current.current ? 500 : 150);
+    return () => clearTimeout(t);
+  }, [runKey, on, open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the next run's song, loaded ahead
+  useEffect(() => {
+    if (!open || !on) return;
+    for (let k = at + 1; k < Math.min(slides.length, at + 6); k += 1) {
+      const sg = slides[k]?.song;
+      if (sg) { fetchPreview(sg).then((p) => warm(p?.url)); break; }
     }
-    if (!cur.src) {
-      const t = setTimeout(() => advance.current(), 150);
-      return () => clearTimeout(t);
-    }
-    return undefined;
-  }, [on, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at, open, on, slides]);
+
+  // sound off fades it out
+  useEffect(() => {
+    if (!open || on) return;
+    const a = decks.current?.[live.current];
+    if (a) fade(a, 0, 500).then((done) => { if (done) a.pause(); });
+  }, [on, open]);
 
   useEffect(() => () => { for (const d of decks.current ?? []) d.pause(); ctx.current?.close?.(); }, []);
 
@@ -222,7 +254,7 @@ function useStorySound(slides, at, open) {
   return { on, blocked, now, toggle, unlock: () => { if (on && (blocked || !running())) tryPlay(); } };
 }
 
-export default function Stories({ slides, label, head, onClose }) {
+export default function Stories({ slides, fill, label, head, onClose }) {
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
   const [held, setHeld] = useState(false);
@@ -277,7 +309,7 @@ export default function Stories({ slides, label, head, onClose }) {
   }, [at, go]);
 
   const [mounted, setMounted] = useState(false);
-  const sound = useStorySound(slides, at, Boolean(slides.length));
+  const sound = useStorySound(slides, fill, at, Boolean(slides.length));
   const close = useRef(onClose);
   close.current = onClose;
   // a different story (another period) starts from its first card

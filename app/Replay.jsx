@@ -136,19 +136,16 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
     foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
   }, `replay-${data.year}-q${data.q}`);
   // every song once, no artist more than twice; the top song only on its own card
-  const { pick, pickOr } = songPicker(tracks, { seed: data.year * 10 + data.q });
+  const { pick, pickOr } = songPicker(tracks, { seed: data.year * 10 + data.q, to: 30 });
   const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
   const music = {};
-  music.song = pick(no1);
-  music.intro = pickOr(tracks.slice(4, 15));
-  music.outro = pickOr(tracks.slice(1, 10));
+  music.intro = pick(no1); // the top song, its card and the top list
   music.artist = pickOr(byArtist(a1).slice(0, 8));
   music.new = pickOr(data.debuts.top);
-  music.songs = pickOr(tracks.slice(1, 6));
-  music.artists = pickOr(artists.slice(1, 6).map((a) => byArtist(a)[0]));
   music.albums = pickOr(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album)));
   music.months = pickOr([...data.months].reverse().map((m) => m.top));
   music.tower = pickOr(tracks.slice(5, 15));
+  music.outro = pickOr(tracks.slice(2, 5), tracks.slice(5, 10));
   const slides = [
     { key: 'intro', bg: img(no1), song: music.intro, node: (
       <>
@@ -169,7 +166,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    no1 && { key: 'song', bg: img(no1), song: music.song, node: (
+    no1 && { key: 'song', bg: img(no1), node: (
       <>
         <SK>이번 분기의 노래</SK>
         <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={img(no1)} size={300} /></button>
@@ -183,7 +180,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    { key: 'songs', bg: img(tracks[1]) ?? img(no1), song: music.songs, node: (
+    { key: 'songs', bg: img(tracks[1]) ?? img(no1), node: (
       <>
         <SK>Top Songs</SK>
         <SH small>이번 분기 가장 많이 들은 노래</SH>
@@ -200,7 +197,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    artists.length > 1 && { key: 'artists', bg: aImg(artists[1]), song: music.artists, node: (
+    artists.length > 1 && { key: 'artists', bg: aImg(artists[1]), node: (
       <>
         <SK>Top Artists</SK>
         <SH small>이번 분기 가장 많이 들은 가수</SH>
@@ -304,7 +301,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
       </>
     ) },
   ].filter(Boolean);
-  return <Stories slides={slides} label={`Replay ${label}`} head={head} onClose={onClose} />;
+  return <Stories slides={slides} fill={tracks.slice(0, 30).map((t) => ({ artist: t.artist, track: t.track }))} label={`Replay ${label}`} head={head} onClose={onClose} />;
 }
 
 /**

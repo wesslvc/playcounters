@@ -378,6 +378,12 @@ function AwardStories({ records, covers, onSelect, onClose }) {
       });
     }
   }
+  // one song leads each chapter; it plays on through the chapter's cards
+  const led = new Set();
+  for (const sl of slides) {
+    if (!sl.song) continue;
+    if (led.has(sl.chapter)) sl.song = undefined; else led.add(sl.chapter);
+  }
   return <Stories slides={slides} label="Awards" onClose={onClose} />;
 }
 

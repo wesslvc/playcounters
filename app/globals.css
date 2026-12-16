@@ -1905,3 +1905,8 @@ form.panel .btn + .btn { margin-left:8px }
 .ft-v strong small { font-size:10.5px; font-weight:700; opacity:.7; margin-left:1px }
 .ft-v em { display:inline-block; font-style:normal; font-size:10px; font-weight:800; margin-top:3px; padding:1px 6px; border-radius:4px; background:rgba(255,255,255,.14) }
 .ft-v em[data-r="1"] { background:#fff; color:#0d0d0f }
+.st-pick { display:flex; align-items:center; gap:10px; width:100%; margin-top:12px; padding:8px 10px; border-radius:12px; background:color-mix(in oklab, var(--ink) 6%, transparent); text-align:left }
+.st-pick > span { min-width:0; display:flex; flex-direction:column; gap:1px }
+.st-pick em { font-style:normal; font-size:11px; color:var(--ink-3) }
+.st-pick b { font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.st-pick i { font-style:normal; font-size:12px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }

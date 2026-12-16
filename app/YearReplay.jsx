@@ -454,31 +454,38 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         : `한 번도 뒤집히지 않았어요 · 끝내 ${n(Number(no1.plays) - Number(no2.plays))}회 차이`)
       : null;
 
-    // music: every song once, no artist more than twice, and the top song
-    // only on its own card — the story opens with the year's first song and
-    // closes on the latest one. Chart cards keep the song already playing.
+    // music: a song leads each run of cards that belong together — mostly
+    // the songs played most, each once, no artist more than twice — and the
+    // rest of the top songs fill in when a run outlasts its song
     const keyed = new Map(tracks.map((t) => [`${t.artist_key}\u0000${t.track_key}`, t]));
     const byKey = (r) => (r ? keyed.get(`${r.artist_key}\u0000${r.track_key}`) ?? (r.track ? r : null) : null);
-    const { pick, pickOr } = songPicker(tracks, { seed: year });
+    const { pick, pickOr } = songPicker(tracks, { seed: year, to: 30 });
     const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
     const onAlbum = (al) => (al ? tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album) : []);
     const music = {};
-    music.song = pick(no1);
+    music.intro = pick(no1); // the song of the year, its card and the top list
     music.chase = pick(no2);
-    music.intro = pickOr(data.first && byKey(data.first), tracks.slice(5, 20));
-    music.outro = pickOr(data.last && byKey(data.last), tracks.slice(2, 12));
-    music.new = pickOr(data.debuts.top);
-    music.artist = pickOr(byArtist(a1).slice(0, 8));
-    music.days = pickOr(steady, tracks.slice(10, 30).sort((x, y) => y.days - x.days));
     music.tower = pickOr(champ && byKey(champ), rt.filter((r) => r.place === 1).map(byKey));
-    music.feats = pickOr(feats.filter((f) => f.h.track).map((f) => byKey(f.h) ?? f.h));
-    music.songs = pickOr(tracks.slice(2, 10));
-    music.artists = pickOr(artists.slice(1, 8).map((a) => byArtist(a)[0]));
-    music['tower-a'] = pickOr(artists.slice(1, 10).flatMap((a) => byArtist(a).slice(0, 2)));
-    music.albums = pickOr(data.albums.slice(0, 5).flatMap(onAlbum));
-    music.twelve = pickOr([...data.months].reverse().map((m) => m.top && byKey(m.top)));
-    music.clock = pickOr((data.clock?.tops ?? []).slice().sort((x, y) => (Number(x.hour) === peakHour ? -1 : Number(y.hour) === peakHour ? 1 : y.plays - x.plays)).map(byKey));
-    music.records = pickOr(tracks.slice(5, 40));
+    music.artist = pickOr(byArtist(a1).slice(0, 8)); // the artist and the artist list
+    music['tower-a'] = pickOr(champA && byArtist(champA), artists.slice(1, 6).flatMap((a) => byArtist(a).slice(0, 2))); // constructors, the bump chart
+    music.albums = pickOr(data.albums.slice(0, 3).flatMap(onAlbum));
+    music.months = pickOr(peak?.top && byKey(peak.top), [...data.months].sort((x, y) => y.minutes - x.minutes).map((m) => m.top && byKey(m.top))); // months, twelve
+    music.days = pickOr(steady, tracks.slice(0, 30).sort((x, y) => y.days - x.days)); // days, clock, platforms, taste
+    music.new = pickOr(data.debuts.top.slice(0, 3));
+    music.feats = pickOr(feats.filter((f) => f.h.track).map((f) => byKey(f.h) ?? f.h)); // records
+    music.outro = pickOr(tracks.slice(2, 5), tracks.slice(5, 10));
+    const fill = tracks.slice(0, 40).map(S);
+    // the card that leads a run shows the song it plays when the card itself isn't about it
+    const songPick = (m, label, extra) => {
+      const t = m && tracks.find((x) => x.artist === m.artist && x.track === m.track);
+      if (!t) return null;
+      return (
+        <button className="st-pick" onClick={() => onSelect(target(t))}>
+          <Cover src={coverOf(songCovers, 'tracks', t)} size={40} />
+          <span><em>{label}</em><b>{t.track}</b><i>{t.artist}{extra ? ` · ${extra(t)}` : ''}</i></span>
+        </button>
+      );
+    };
     const songRow = (t, i) => (
       <li key={`${t.artist_key}-${t.track_key}`}>
         <button onClick={() => onSelect(target(t))}>
@@ -509,7 +516,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      no1 && { key: 'song', bg: heroImg, song: music.song, node: (
+      no1 && { key: 'song', bg: heroImg, node: (
         <>
           <SK>올해의 노래</SK>
           <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={heroImg} size={300} /></button>
@@ -529,7 +536,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'songs', bg: coverOf(songCovers, 'tracks', tracks[1]) ?? heroImg, song: music.songs, node: (
+      { key: 'songs', bg: coverOf(songCovers, 'tracks', tracks[1]) ?? heroImg, node: (
         <>
           <SK>Top Songs</SK>
           <SH small>올해 가장 많이 들은 노래</SH>
@@ -550,7 +557,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'artists', bg: coverOf(artistCovers, 'artists', artists[1]) ?? a1Img, song: music.artists, node: (
+      { key: 'artists', bg: coverOf(artistCovers, 'artists', artists[1]) ?? a1Img, node: (
         <>
           <SK>Top Artists</SK>
           <SH small>올해 가장 많이 들은 가수</SH>
@@ -583,15 +590,16 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </ol>
         </>
       ) },
-      { key: 'months', node: (
+      { key: 'months', song: music.months, node: (
         <>
           <SK>한 해의 흐름</SK>
           <SH small>{peak.month}월이<br />제일 뜨거웠어요</SH>
           <SSub>{peak.month}월에만 {n(hours(peak.minutes))}시간 · {n(peak.plays)}회</SSub>
           <div className="st-fill"><MonthBars months={data.months} live={data.live} /></div>
+          {songPick(music.months, peak.top && music.months?.track === peak.top.track ? `${peak.month}월의 1위` : '이 무렵 많이 들은 곡')}
         </>
       ) },
-      { key: 'twelve', bg: coverOf(songCovers, 'tracks', data.months.find((m) => m.top)?.top), song: music.twelve, node: (
+      { key: 'twelve', bg: coverOf(songCovers, 'tracks', data.months.find((m) => m.top)?.top), node: (
         <>
           <SK>열두 달의 1위</SK>
           <SH small>매달의 그랑프리 우승곡</SH>
@@ -644,9 +652,10 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <SK>365일</SK>
           <SH small>{s.days}일 들었고<br />{s.streak.days}일 연속이 최고</SH>
           <div className="st-fill st-chart"><Heatmap year={year} days={data.days} vertical /></div>
+          {songPick(music.days, steady && music.days?.track === steady.track ? '가장 여러 날 들은 곡' : '꾸준히 들은 곡', (t) => `${t.days}일`)}
         </>
       ) },
-      { key: 'clock', song: music.clock, node: (
+      { key: 'clock', node: (
         <>
           <SK>언제 듣나</SK>
           <div className="st-fill"><Clock clock={data.clock} /></div>
@@ -738,7 +747,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           {feats.length > 6 && <p className="st-note">외 {feats.length - 6}개 · Awards 탭에서 전부</p>}
         </>
       ) },
-      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: music.records, node: (
+      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), node: (
         <>
           <SK>올해의 기록</SK>
           <div className="st-stats" style={{ marginTop: 18, borderTop: 0, paddingTop: 0 }}>
@@ -785,7 +794,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         </>
       ) },
     ].filter(Boolean);
-    return <Stories slides={slides} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
+    return <Stories slides={slides} fill={fill} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
   }
 
   return (

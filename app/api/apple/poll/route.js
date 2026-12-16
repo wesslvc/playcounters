@@ -4,6 +4,8 @@ import { syncApple } from '@/lib/sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
+export const revalidate = 0;
+export const fetchCache = 'force-no-store';
 
 /**
  * Every minute (Supabase pg_cron): read each connected listener's Apple
@@ -31,5 +33,5 @@ export async function GET(req) {
       report.push({ user: user.spotify_id, error: e.message });
     }
   }
-  return NextResponse.json({ ok: true, report });
+  return NextResponse.json({ ok: true, at: new Date().toISOString(), report }, { headers: { 'Cache-Control': 'no-store' } });
 }

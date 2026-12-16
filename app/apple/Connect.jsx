@@ -109,7 +109,6 @@ export default function Connect({ signedIn, status: initial }) {
         <p className="note">
           아이폰에서 설정 → Apple Music → &lsquo;청취 기록 사용&rsquo;이 켜져 있어야 아이폰 재생도 목록에 올라옵니다.
           Apple 공식 방식이 아니라서 Apple이 웹 플레이어를 바꾸면 멈출 수 있고, 토큰은 몇 달마다 다시 넣어야 해요.
-          같은 곡을 연달아 반복하면 목록이 그대로라 한 번만 잡힙니다.
         </p>
       </div>
     </div>

@@ -159,6 +159,16 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
     let before = null;
     for (const rd of rounds) {
       const rows = races.filter((r) => r.mo === rd.mo && (rd.yr == null || r.yr == null || r.yr === rd.yr));
+      // this round on its own: what each scored and played, for the podium
+      const gain = new Map();
+      for (const r of rows) {
+        const k = keyOf(r);
+        const g = gain.get(k) ?? { k, pts: 0, plays: 0, row: r, best: r.place };
+        g.pts += pointsForRank(r.place);
+        g.plays += Number(r.plays ?? 0);
+        if (r.place < g.best) { g.best = r.place; g.row = r; }
+        gain.set(k, g);
+      }
       for (const r of rows) {
         const k = keyOf(r);
         if (!info.has(k) || r.place === 1) info.set(k, r);
@@ -168,11 +178,11 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
       }
       const order = [...pts.keys()].sort((a, b) => pts.get(b) - pts.get(a) || (wins.get(b) ?? 0) - (wins.get(a) ?? 0) || plays.get(b) - plays.get(a));
       const top = order.slice(0, 10).map((k, i) => ({
-        k, pos: i + 1, pts: pts.get(k), plays: plays.get(k), wins: wins.get(k) ?? 0, row: info.get(k),
+        k, pos: i + 1, pts: pts.get(k), plays: plays.get(k), wins: wins.get(k) ?? 0, row: info.get(k), gain: gain.get(k)?.pts ?? 0,
         was: before ? (before.indexOf(k) >= 0 ? before.indexOf(k) + 1 : null) : null,
       }));
-      const winner = rows.find((r) => r.place === 1);
-      out.push({ ...rd, top, winner });
+      const podium = [...gain.values()].sort((a, b) => b.pts - a.pts || a.best - b.best || b.plays - a.plays).slice(0, 3);
+      out.push({ ...rd, top, podium });
       before = order;
     }
     return out;
@@ -200,15 +210,25 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </div>
-      {rd.winner && (
-        <p className="tower-win">우승 · {mode === 'tracks' ? rd.winner.track : `${rd.winner.artist} · ${rd.winner.track}`}<em> {n(rd.winner.plays)}회</em></p>
+      {rd.podium.length > 0 && (
+        <div className="tw-podium" key={`p-${at}`}>
+          {[1, 0, 2].map((i) => rd.podium[i] && (
+            <button key={i} className="tw-step" data-p={i + 1}
+                    onClick={() => onSelect?.({ artist: rd.podium[i].row.artist, track: mode === 'tracks' ? rd.podium[i].row.track : null, artist_key: rd.podium[i].row.artist_key, track_key: mode === 'tracks' ? rd.podium[i].row.track_key : null })}>
+              <Cover src={pic(rd.podium[i].row)} size={i === 0 ? 64 : 52} round={mode === 'artists'} />
+              <b>{mode === 'tracks' ? rd.podium[i].row.track : rd.podium[i].row.artist}</b>
+              <em>+{rd.podium[i].pts}P · {n(rd.podium[i].plays)}회</em>
+              <span className="tw-block">{i + 1}</span>
+            </button>
+          ))}
+        </div>
       )}
       <ol className="tower-list" ref={list}>
         {rd.top.map((x) => {
           const d = x.was == null ? null : x.was - x.pos;
           return (
             <li key={x.k} data-k={x.k}>
-              <button onClick={() => onSelect?.({ artist: x.row.artist, track: mode === 'tracks' ? x.row.track : null, artist_key: x.row.artist_key, track_key: mode === 'tracks' ? x.row.track_key : null })}>
+              <button data-gain={x.gain > 0 || undefined} onClick={() => onSelect?.({ artist: x.row.artist, track: mode === 'tracks' ? x.row.track : null, artist_key: x.row.artist_key, track_key: mode === 'tracks' ? x.row.track_key : null })}>
                 <span className="tw-pos" data-p={x.pos <= 3 ? x.pos : undefined}>{x.pos}</span>
                 <span className="tw-team" style={{ background: artistColor(x.row.artist) }} />
                 <Cover src={pic(x.row)} size={26} round={mode === 'artists'} />
@@ -219,6 +239,7 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
                 <span className={`tw-d${d > 0 ? ' up' : d < 0 ? ' down' : ''}`}>
                   {x.was == null && at > 0 ? 'NEW' : d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : ''}
                 </span>
+                <span className="tw-gain" key={`g-${at}`}>{x.gain > 0 ? `+${x.gain}` : ''}</span>
                 <span className="tw-score"><b><Count value={x.pts} duration={900} /><small>P</small></b><em><Count value={x.plays} duration={900} />회</em></span>
               </button>
             </li>
@@ -226,8 +247,8 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
         })}
       </ol>
       <p className="tower-foot">{mode === 'tracks'
-        ? '월간 곡 순위로 포인트 · 1위 25 · 2위 18 · 3위 15 … 10위 1 · 아래는 누적 재생'
-        : '컨스트럭터 챔피언십 · 가수의 모든 곡이 딴 포인트 합 · 아래는 Top 10 곡 누적 재생'}</p>
+        ? '위는 이번 라운드 포디움 · 초록 숫자는 이번 라운드에 딴 포인트 · 1위 25 · 2위 18 · 3위 15 … 10위 1'
+        : '컨스트럭터 챔피언십 · 가수의 모든 곡이 딴 포인트 합 · 초록 숫자는 이번 라운드에 딴 포인트'}</p>
     </div>
   );
 }

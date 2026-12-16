@@ -104,7 +104,7 @@ export function Export({ tracks, name, description }) {
 }
 
 /** One quarter as story cards. */
-function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estimate, topGenre, onSelect, head, onClose }) {
+function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genres, estimate, topGenre, onSelect, head, onClose }) {
   const s = data.summary;
   const no1 = tracks[0];
   const a1 = artists[0];
@@ -136,7 +136,8 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
     foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
   }, `replay-${data.year}-q${data.q}`);
   // every song once, no artist more than twice; the top song only on its own card
-  const { pick, pickOr } = songPicker(tracks, { seed: data.year * 10 + data.q, to: 30 });
+  const moodOf = (t) => genres?.[t.artist]?.family ?? null;
+  const { pick, pickOr } = songPicker(tracks, { seed: data.year * 10 + data.q, to: 30, moodOf });
   const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
   const music = {};
   music.intro = pick(no1); // the top song, its card and the top list
@@ -301,7 +302,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
       </>
     ) },
   ].filter(Boolean);
-  return <Stories slides={slides} fill={tracks.slice(0, 30).map((t) => ({ artist: t.artist, track: t.track }))} label={`Replay ${label}`} head={head} onClose={onClose} />;
+  return <Stories slides={slides} fill={tracks.slice(0, 30).map((t) => ({ artist: t.artist, track: t.track, mood: moodOf(t) }))} label={`Replay ${label}`} head={head} onClose={onClose} />;
 }
 
 /**
@@ -425,7 +426,7 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
       )}
 
       {pick?.q > 0 && view === 'story' && (data ? (
-        <QuarterStories data={data} tracks={tracks} artists={artists} songCovers={songCovers} artistCovers={artistCovers}
+        <QuarterStories data={data} tracks={tracks} artists={artists} songCovers={songCovers} artistCovers={artistCovers} genres={genres}
                         estimate={estimate} topGenre={topGenre} onSelect={onSelect} head={periodHead} onClose={closeStory} />
       ) : !error && <Stories slides={[]} label={`${pick.y} Q${pick.q}`} head={periodHead} onClose={closeStory} />)}
 

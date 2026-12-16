@@ -25,11 +25,11 @@ export async function GET(req) {
   }
   if (!artist || !track) return NextResponse.json({ url: null });
 
-  const key = `${artist}\u0000${track}`.toLowerCase();
-  const { data: hit } = await db.from('previews').select('url, artist, track, fetched_at').eq('key', key).maybeSingle();
+  const key = `v2\t${artist}\t${track}`.toLowerCase(); // (Postgres text can't hold \u0000)
+  const { data: hit } = await db.from('previews').select('url, artist, track, genres, fetched_at').eq('key', key).maybeSingle();
   // a miss is retried after a week; a find is kept
   if (hit && (hit.url || Date.now() - new Date(hit.fetched_at).getTime() < 7 * 864e5)) {
-    return NextResponse.json({ url: hit.url, artist: hit.artist ?? artist, track: hit.track ?? track },
+    return NextResponse.json({ url: hit.url, artist: hit.artist ?? artist, track: hit.track ?? track, genres: hit.genres ?? [] },
       { headers: { 'Cache-Control': 'private, max-age=86400' } });
   }
   let found = null;
@@ -38,7 +38,8 @@ export async function GET(req) {
   } catch (e) {
     return NextResponse.json({ url: null, error: e.message });
   }
-  await db.from('previews').upsert({ key, url: found?.url ?? null, artist: found?.artist ?? artist, track: found?.track ?? track, fetched_at: new Date().toISOString() });
-  return NextResponse.json({ url: found?.url ?? null, artist: found?.artist ?? artist, track: found?.track ?? track },
+  const { error: saveError } = await db.from('previews').upsert({ key, url: found?.url ?? null, artist: found?.artist ?? artist, track: found?.track ?? track, genres: found?.genres ?? null, fetched_at: new Date().toISOString() });
+  if (saveError) console.error('preview cache', saveError.message);
+  return NextResponse.json({ url: found?.url ?? null, artist: found?.artist ?? artist, track: found?.track ?? track, genres: found?.genres ?? [] },
     { headers: { 'Cache-Control': 'private, max-age=86400' } });
 }

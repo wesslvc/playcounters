@@ -2226,6 +2226,7 @@ create table if not exists previews (
   url text,
   artist text,
   track text,
+  genres text[],
   fetched_at timestamptz not null default now()
 );
 alter table previews enable row level security;
@@ -2285,3 +2286,5 @@ begin
   return target;
 end;
 $$;
+
+alter table previews add column if not exists genres text[];

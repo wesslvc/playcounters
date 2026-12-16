@@ -28,7 +28,8 @@ export const useStoryClock = () => useContext(StoryClock);
  * turned off; the choice is kept.
  *
  * slides: [{ key, bg?, photo?, chapter?, dur?, song?, songs?, node }], fill?: [song].
- * `songs`: what a run plays after its own song, before the fill. `photo` fills the card
+ * `songs`: what a run plays after its own song, before the fill. A song's
+ * `mood` (say, its genre family) steers which of those comes next. `photo` fills the card
  * sharp (an artist's picture, say); `bg` is blurred behind. With chapters, the bars at the
  * top count the cards of the current chapter, and the chapters are listed
  * above the card to jump between.
@@ -85,7 +86,7 @@ const setLevel = (audio, v) => { if (audio._gain) { audio._gain.gain.cancelSched
 const level = (audio) => (audio._gain ? audio._gain.gain.value : audio.volume);
 
 const VOL = 0.85;
-const XFADE = 1400;
+const XFADE = 2400;
 // no song runs on longer than this: the next one comes in
 const MAX_PLAY = 15;
 const warmed = new Map();
@@ -189,6 +190,7 @@ function useStorySound(slides, fill, at, open) {
       if (was && !playing.paused) was.pos = playing.currentTime;
       live.current = live.current === 0 ? 1 : 0;
       current.current = k;
+      mood.current = song.mood ?? mood.current;
       const h = heard.current.get(k) ?? { pos: 0, done: false };
       h.from = h.pos;
       heard.current.set(k, h);
@@ -205,6 +207,11 @@ function useStorySound(slides, fill, at, open) {
     });
   };
   const fresh = (k) => { const h = heard.current.get(k); return !h || !h.done; };
+  const mood = useRef(null);
+  const blend = (list, reserved) => {
+    const ok = (list ?? []).filter((f) => f && !reserved.has(songKey(f)) && !heard.current.has(songKey(f)));
+    return ok.slice(0, 10).find((f) => mood.current && f.mood === mood.current) ?? ok[0];
+  };
   const playNext = useRef(() => {});
   playNext.current = (tries = 0) => {
     if (!onRef.current || tries > 5) return;
@@ -212,9 +219,10 @@ function useStorySound(slides, fill, at, open) {
     const reserved = new Set(slidesRef.current.filter((x) => x?.song).map((x) => songKey(x.song)));
     const pick = own && songKey(own) !== current.current && fresh(songKey(own))
       ? own
-      // the run's own follow-ups (`songs` on its first card), then the fill
-      : (runLead(atRef.current)?.songs ?? []).find((f) => f && !reserved.has(songKey(f)) && !heard.current.has(songKey(f)))
-        ?? (fillRef.current ?? []).find((f) => f && !reserved.has(songKey(f)) && !heard.current.has(songKey(f)))
+      // the run's own follow-ups (`songs` on its first card), then the fill,
+      // leaning to one in the same mood as what's playing
+      : blend(runLead(atRef.current)?.songs, reserved)
+        ?? blend(fillRef.current, reserved)
         // no fill left: bring in the next run's song a little early
         ?? slidesRef.current.slice(atRef.current + 1).map((x) => x?.song).find((x) => x && !heard.current.has(songKey(x)));
     if (!pick) return;

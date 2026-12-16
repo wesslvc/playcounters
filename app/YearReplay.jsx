@@ -414,7 +414,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     const weekendShare = grid.filter(([dow]) => dow >= 6).reduce((a, [, , v]) => a + Number(v), 0) / gridSum;
     const peak = data.months.reduce((a, b) => (b.minutes > a.minutes ? b : a), data.months[0]);
     // what each card plays: the song itself, or my most played by an artist / on an album
-    const S = (t) => (t ? { artist: t.artist, track: t.track } : null);
+    const moodOf = (t) => genres[t.artist]?.family ?? null;
+    const S = (t) => (t ? { artist: t.artist, track: t.track, mood: moodOf(t) } : null);
     const rt = data.rounds?.tracks ?? [];
     const ra = data.rounds?.artists ?? [];
     const kOf = (r) => `${r.artist_key}\u0000${r.track_key}`;
@@ -461,7 +462,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     // rest of the top songs fill in when a run outlasts its song
     const keyed = new Map(tracks.map((t) => [`${t.artist_key}\u0000${t.track_key}`, t]));
     const byKey = (r) => (r ? keyed.get(`${r.artist_key}\u0000${r.track_key}`) ?? (r.track ? r : null) : null);
-    const { pick, pickOr, pickExact } = songPicker(tracks, { seed: year, to: 30 });
+    const { pick, pickOr, pickExact } = songPicker(tracks, { seed: year, to: 30, moodOf });
     const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
     const onAlbum = (al) => (al ? tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album) : []);
     const music = {};

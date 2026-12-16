@@ -4,8 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { hiRes } from '@/lib/hires';
 
-// a card with nothing moving stays three seconds, a little longer with more to read
-const readTime = (chars) => Math.min(3500, Math.max(3000, 2600 + chars * 6));
+// a card with nothing moving stays four seconds, up to five with more to read
+const readTime = (chars) => Math.min(5000, Math.max(4000, 3400 + chars * 8));
 
 // lets a card restart its own clock (the Grand Prix tower, replayed)
 const StoryClock = createContext(null);
@@ -85,12 +85,10 @@ const setLevel = (audio, v) => { if (audio._gain) { audio._gain.gain.cancelSched
 const level = (audio) => (audio._gain ? audio._gain.gain.value : audio.volume);
 
 const VOL = 0.85;
-const XFADE = 3200;
+const XFADE = 2200; // the old song fades out over this
+const FADE_IN = 700; // the new one is up almost at once, with the card
 // no song runs on longer than this: the next one comes in
 const MAX_PLAY = 22;
-// a song gets this long before a card can change it (a card about a single song: MIN_ABOUT)
-const MIN_PLAY = 9;
-const MIN_ABOUT = 4;
 const warmed = new Map();
 /** Start downloading a preview so switching to it is instant. */
 function warm(url) {
@@ -116,11 +114,12 @@ function useStorySound(slides, at, open) {
   // What plays is what's on screen. Each card lists the songs it shows or
   // is about (`songs`, led by `song`); the song playing carries on as long
   // as the card showing is one it belongs to, and only a card it doesn't
-  // belong to brings in one of its own — crossfaded, never cut, and not
-  // before the song has had MIN_PLAY seconds. After
+  // belong to brings in one of its own — with the card, the old one fading
+  // out under it. After
   // MAX_PLAY seconds a song gives way to another the card shows. A card
   // with `keep` (nothing to match) keeps whatever is playing. A card that is
-  // `about` one song (its `song`) brings that one in. Each song plays once.
+  // `about` one song (its `song`) brings that one in. A song plays once, unless
+  // a card has nothing else of its own to play.
   const slidesRef = useRef(slides);
   slidesRef.current = slides;
   const heard = useRef(new Map()); // song key -> { pos, done, from }; done once it has played
@@ -155,10 +154,11 @@ function useStorySound(slides, at, open) {
           if (d !== decks.current[live.current] || switching.current) return;
           const h0 = heard.current.get(current.current);
           const long = h0 && d.currentTime - (h0.from ?? 0) > MAX_PLAY;
-          if (long || (d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4)) {
+          const ending = d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4;
+          if (long || ending) {
             const h = heard.current.get(current.current);
             if (h) h.done = true;
-            playNext.current();
+            playNext.current(0, Boolean(ending));
           }
         };
         d.addEventListener('timeupdate', near);
@@ -206,7 +206,7 @@ function useStorySound(slides, at, open) {
       if (h.pos) { if (next.readyState >= 1) seek(); else next.addEventListener('loadedmetadata', seek, { once: true }); }
       setNow({ artist: p.artist, track: p.track });
       start(next).then(() => {
-        fade(next, VOL, XFADE);
+        fade(next, VOL, FADE_IN);
         if (!playing.paused) fade(playing, 0, XFADE).then((done) => { if (done) playing.pause(); });
       }).catch(() => setBlocked(true)).finally(() => { switching.current = false; });
       then?.(true);
@@ -214,23 +214,29 @@ function useStorySound(slides, at, open) {
   };
   const fresh = (k) => { const h = heard.current.get(k); return !h || !h.done; };
   // the card's songs, best first: its own lead song, then the others it
-  // shows — leaving out a song that leads a card still to come
-  const choose = (k0, skip) => {
+  // shows — leaving out a song that leads a card still to come. With `again`,
+  // when every one has played, the card's first song comes back (from later in
+  // its preview) rather than anything off screen.
+  const choose = (k0, skip, again) => {
     const sl = slidesRef.current;
     const later = new Set(sl.slice(k0 + 1).map((x) => songKey(x?.song)).filter(Boolean));
     const own = songKey(sl[k0]?.song);
-    return listOf(sl[k0]).find((x) => { const k = songKey(x); return k !== skip && fresh(k) && (k === own || !later.has(k)); }) ?? null;
+    const list = listOf(sl[k0]);
+    const pick = list.find((x) => { const k = songKey(x); return k !== skip && fresh(k) && (k === own || !later.has(k)); });
+    if (pick || !again) return pick ?? null;
+    const back = list.find((x) => songKey(x) !== skip);
+    if (back) { const h = heard.current.get(songKey(back)); if (h) { h.done = false; h.pos = 9; } }
+    return back ?? null;
   };
   const playNext = useRef(() => {});
-  playNext.current = (tries = 0) => {
+  playNext.current = (tries = 0, ending = false) => {
     if (!onRef.current || tries > 5) return;
-    const k0 = atRef.current;
-    // a song that ran its time: another from this card, or the next card's
-    const pick = choose(k0, current.current)
-      ?? slidesRef.current.slice(k0 + 1, k0 + 4).map((x, i) => choose(k0 + 1 + i, current.current)).find(Boolean);
+    // a song that ran its time gives way to another this card shows; at the
+    // very end of its preview, one of the card's songs comes round again
+    const pick = choose(atRef.current, current.current, ending);
     if (!pick) return;
     playSong(pick, (ok) => {
-      if (!ok) { heard.current.set(songKey(pick), { pos: 0, done: true }); playNext.current(tries + 1); }
+      if (!ok) { heard.current.set(songKey(pick), { pos: 0, done: true }); playNext.current(tries + 1, ending); }
     });
   };
 
@@ -242,12 +248,12 @@ function useStorySound(slides, at, open) {
     || (lead && fresh(lead) ? lead === current.current : listOf(slide).some((x) => songKey(x) === current.current));
   useEffect(() => {
     if (!open || !on || belongs) return undefined;
+    // right with the card (a beat later if a song only just came in)
     const t = setTimeout(() => {
       if (atRef.current !== at) return;
-      const pick = choose(at, null);
+      const pick = choose(at, null, true);
       if (pick && songKey(pick) !== current.current) playSong(pick);
-      else if (!current.current) playNext.current();
-    }, !current.current ? 150 : Math.max(900, (lead && fresh(lead) ? MIN_ABOUT : MIN_PLAY) * 1000 - (performance.now() - startedAt.current)));
+    }, !current.current ? 150 : Math.max(250, 2500 - (performance.now() - startedAt.current)));
     return () => clearTimeout(t);
   }, [at, belongs, on, open]); // eslint-disable-line react-hooks/exhaustive-deps
 

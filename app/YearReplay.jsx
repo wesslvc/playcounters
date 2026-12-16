@@ -484,7 +484,14 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       const c = recCards.find((x) => x.def.key === f.def.key);
       if (c) c.mine.push(f); else recCards.push({ def: f.def, group: f.group, mine: [f] });
     }
-    const recs = recCards.slice(0, 8).map((c) => ({ ...c, song: pickExact(...c.mine.map((f) => (f.h.track ? byKey(f.h) ?? f.h : byArtist(f.h).slice(0, 3)))) }));
+    // no more than two cards for one holder, so the records don't all say the same name
+    const perHolder = new Map();
+    const varied = recCards.filter((c) => {
+      const h = c.mine[0].h; const k = h.track ? `${h.artist_key}\u0000${h.track_key}` : h.artist_key;
+      perHolder.set(k, (perHolder.get(k) ?? 0) + 1);
+      return perHolder.get(k) <= 2;
+    });
+    const recs = varied.slice(0, 8).map((c) => ({ ...c, song: c.mine[0].h.track ? S(byKey(c.mine[0].h) ?? c.mine[0].h) : pickExact(byArtist(c.mine[0].h).slice(0, 6)) }));
     // the card that leads a run shows the song it plays when the card itself isn't about it
     const songPick = (m, label, extra) => {
       const t = m && tracks.find((x) => x.artist === m.artist && x.track === m.track);
@@ -740,7 +747,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         const table = (book?.[c.def.key] ?? []).slice(0, 3);
         const mineAt = new Set(c.mine.map((f) => f.rank));
         return {
-          key: `rec-${c.def.key}`, dur: 4600, song: c.song, bg: pic, photo: isArtist ? pic : undefined, node: (
+          key: `rec-${c.def.key}`, dur: 5200, song: c.song, bg: pic, photo: isArtist ? pic : undefined, node: (
             <>
               <SK>기록 갱신 · {ci + 1}/{recs.length}</SK>
               <SH small>{c.def.title}{c.def.tag && <span className="st-pill">{c.def.tag}</span>}</SH>
@@ -842,7 +849,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       taste: L(tops(artists.slice(0, 10))),
       new: L(data.debuts.top.map((t) => byKey(t) ?? t)),
       records: L([data.first, data.last].map(byKey)),
-      outro: L(tracks.slice(0, 5)),
+      outro: L(tracks.slice(2, 5), tracks.slice(0, 2)),
     };
     // in an order where one card's songs carry into the next: the top song,
     // the race with number two, the months, the season, the artists, the
@@ -856,7 +863,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       sl.about = ['song', 'chase', 'months', 'tower', 'days', 'new', 'records'].includes(sl.key) || (sl.key.startsWith('rec-') && Boolean(sl.song?.track));
       if (sl.key.startsWith('rec-')) {
         const c = recs.find((x) => `rec-${x.def.key}` === sl.key);
-        sl.songs = L(c.mine.map((f) => (f.h.track ? byKey(f.h) ?? f.h : byArtist(f.h).slice(0, 3))));
+        const h = c.mine[0].h; // the one on the card, not the others in its table
+        sl.songs = L(h.track ? byKey(h) ?? h : byArtist(h).slice(0, 6));
       } else if (shows[sl.key]) sl.songs = shows[sl.key];
       else sl.keep = true; // platforms, the trail: nothing to match
     }

@@ -85,9 +85,12 @@ const setLevel = (audio, v) => { if (audio._gain) { audio._gain.gain.cancelSched
 const level = (audio) => (audio._gain ? audio._gain.gain.value : audio.volume);
 
 const VOL = 0.85;
-const XFADE = 2400;
+const XFADE = 3200;
 // no song runs on longer than this: the next one comes in
-const MAX_PLAY = 15;
+const MAX_PLAY = 22;
+// a song gets this long before a card can change it (a card about a single song: MIN_ABOUT)
+const MIN_PLAY = 9;
+const MIN_ABOUT = 4;
 const warmed = new Map();
 /** Start downloading a preview so switching to it is instant. */
 function warm(url) {
@@ -113,7 +116,8 @@ function useStorySound(slides, at, open) {
   // What plays is what's on screen. Each card lists the songs it shows or
   // is about (`songs`, led by `song`); the song playing carries on as long
   // as the card showing is one it belongs to, and only a card it doesn't
-  // belong to brings in one of its own — crossfaded, never cut. After
+  // belong to brings in one of its own — crossfaded, never cut, and not
+  // before the song has had MIN_PLAY seconds. After
   // MAX_PLAY seconds a song gives way to another the card shows. A card
   // with `keep` (nothing to match) keeps whatever is playing. A card that is
   // `about` one song (its `song`) brings that one in. Each song plays once.
@@ -121,6 +125,7 @@ function useStorySound(slides, at, open) {
   slidesRef.current = slides;
   const heard = useRef(new Map()); // song key -> { pos, done, from }; done once it has played
   const current = useRef(null); // key of the song playing
+  const startedAt = useRef(0);
   const switching = useRef(false);
   const atRef = useRef(at);
   atRef.current = at;
@@ -191,6 +196,7 @@ function useStorySound(slides, at, open) {
       if (was) was.done = true; // a song is heard once: it never comes back
       live.current = live.current === 0 ? 1 : 0;
       current.current = k;
+      startedAt.current = performance.now();
       const h = heard.current.get(k) ?? { pos: 0, done: false };
       h.from = h.pos;
       heard.current.set(k, h);
@@ -241,7 +247,7 @@ function useStorySound(slides, at, open) {
       const pick = choose(at, null);
       if (pick && songKey(pick) !== current.current) playSong(pick);
       else if (!current.current) playNext.current();
-    }, current.current ? 450 : 150);
+    }, !current.current ? 150 : Math.max(900, (lead && fresh(lead) ? MIN_ABOUT : MIN_PLAY) * 1000 - (performance.now() - startedAt.current)));
     return () => clearTimeout(t);
   }, [at, belongs, on, open]); // eslint-disable-line react-hooks/exhaustive-deps
 

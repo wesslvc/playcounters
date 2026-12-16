@@ -2158,3 +2158,42 @@ as $$
     and p.artist_key = any(p_artists)
   group by 1, 2;
 $$;
+
+-- ---------- plays by service, for a period and day by day ----------
+-- Spotify (live + import), Apple Music (ListenBrainz or Last.fm), YouTube
+-- (calibrated). Replay's platform cards and the trail between services.
+create or replace function source_totals(p_user uuid, p_from timestamptz, p_to timestamptz)
+returns table (service text, plays int, minutes int)
+language sql stable
+set search_path = public, pg_temp
+as $$
+  select case when p.source in ('live', 'import') then 'spotify'
+              when p.source = 'youtube' then 'youtube'
+              else 'apple' end as service,
+         round(sum(case when p.source = 'youtube' then p.est_plays else 1 end))::int as plays,
+         round(sum(case when p.source = 'youtube' and p.est_ms > 0 then p.est_ms
+                        else play_ms(p.ms_played, p.source) end) / 60000.0)::int as minutes
+  from plays p
+  where p.user_id = p_user
+    and p.played_at >= p_from and p.played_at < p_to
+    and (p.ms_played >= 30000 or p.source = 'youtube')
+  group by 1;
+$$;
+
+create or replace function source_daily(p_user uuid, p_from timestamptz, p_to timestamptz, p_tz text default 'Asia/Seoul')
+returns table (day date, service text, plays int)
+language sql stable
+set search_path = public, pg_temp
+as $$
+  select (p.played_at at time zone p_tz)::date as day,
+         case when p.source in ('live', 'import') then 'spotify'
+              when p.source = 'youtube' then 'youtube'
+              else 'apple' end as service,
+         round(sum(case when p.source = 'youtube' then p.est_plays else 1 end))::int as plays
+  from plays p
+  where p.user_id = p_user
+    and p.played_at >= p_from and p.played_at < p_to
+    and (p.ms_played >= 30000 or p.source = 'youtube')
+  group by 1, 2
+  order by 1, 2;
+$$;

@@ -798,6 +798,9 @@ button.pill:disabled { color:var(--ink-3); background:transparent; border-color:
 .landing-list dt { font-weight:700 }
 .landing-list dd { color:var(--ink-2) }
 .landing-foot { font-size:12.5px; color:var(--ink-3); margin-top:22px; line-height:1.7 }
+.landing-alt { margin-left:8px }
+.landing-note { font-size:13px; color:var(--ink-3); line-height:1.6; margin:12px 0 0; max-width:32em }
+@media (max-width:420px) { .landing-alt { margin:8px 0 0 } }
 
 .wrap { max-width:640px; margin:0 auto; padding:0 20px 60px }
 .nav { display:flex; gap:8px; padding:20px 0 0 }

@@ -83,6 +83,10 @@ create table if not exists users (
   created_at     timestamptz not null default now()
 );
 
+-- Last.fm listeners (Apple Music and the like): their scrobbles are read back
+-- by user name. Such a user has spotify_id 'lastfm:<name>' and no refresh token.
+alter table users add column if not exists lastfm_user text unique;
+
 -- ---------- plays ----------
 create table if not exists plays (
   user_id    uuid not null references users(id) on delete cascade,
@@ -91,7 +95,7 @@ create table if not exists plays (
   artist     text not null,
   album      text,
   ms_played  integer not null default 0,
-  source     text not null default 'live',   -- 'live' | 'import' | 'youtube'
+  source     text not null default 'live',   -- 'live' | 'import' | 'youtube' | 'lastfm'
   primary key (user_id, played_at)
 );
 

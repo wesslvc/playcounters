@@ -13,6 +13,7 @@ import { Export } from './Replay';
 import Stories, { SK, SH, SSub } from './Stories';
 import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower, MiniBars, CoverStrip, Chase } from './ReplayExtras';
 import { Mark, MARKS } from './Sources';
+import { songPicker } from '../lib/storyMusic';
 import { pointsForRank } from '@/lib/rank';
 import { AWARD_GROUPS, gpRecords, formatValue } from '@/lib/awards';
 import { loadCareer, loadRecords } from './data';
@@ -453,39 +454,31 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         : `한 번도 뒤집히지 않았어요 · 끝내 ${n(Number(no1.plays) - Number(no2.plays))}회 차이`)
       : null;
 
-    // music: each card plays a song not heard earlier in the story, picked from
-    // what the card is about; chart cards leave the last one playing
+    // music: every song once, no artist more than twice, and the top song
+    // only on its own card — the story opens with the year's first song and
+    // closes on the latest one. Chart cards keep the song already playing.
     const keyed = new Map(tracks.map((t) => [`${t.artist_key}\u0000${t.track_key}`, t]));
     const byKey = (r) => (r ? keyed.get(`${r.artist_key}\u0000${r.track_key}`) ?? (r.track ? r : null) : null);
-    const used = new Set();
-    const tkey = (t) => `${t.artist_key ?? t.artist}\u0000${t.track_key ?? t.track}`;
-    const pick = (...cands) => {
-      for (const c of cands.flat()) {
-        if (!c?.track) continue;
-        if (!used.has(tkey(c))) { used.add(tkey(c)); return S(c); }
-      }
-      return undefined;
-    };
+    const { pick, pickOr } = songPicker(tracks, { seed: year });
     const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
     const onAlbum = (al) => (al ? tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album) : []);
     const music = {};
-    // the songs a card is about go first, then the cards that pick among many
-    music.intro = pick(no1);
+    music.song = pick(no1);
     music.chase = pick(no2);
-    music.new = pick(data.debuts.top);
-    music.records = pick(data.first && byKey(data.first), data.last && byKey(data.last));
-    music.days = pick(steady);
-    music.tower = pick(champ && byKey(champ), rt.filter((r) => r.place === 1).map(byKey));
-    music.feats = pick(feats.filter((f) => f.h.track).map((f) => byKey(f.h) ?? f.h));
-    music.artist = pick(byArtist(a1).slice(0, 6));
-    music['tower-a'] = pick(champA && byArtist(champA));
-    music.songs = pick(tracks.slice(2, 6));
-    music.artists = pick(artists.slice(1, 6).map((a) => byArtist(a)[0]));
-    music.albums = pick(data.albums.slice(0, 5).flatMap(onAlbum));
-    music.twelve = pick([...data.months].reverse().map((m) => m.top && byKey(m.top)));
-    music.clock = pick((data.clock?.tops ?? []).slice().sort((x, y) => (Number(x.hour) === peakHour ? -1 : Number(y.hour) === peakHour ? 1 : y.plays - x.plays)).map(byKey));
-    music.days ??= pick(tracks.slice(10, 30).sort((x, y) => y.days - x.days));
-    music.records ??= pick(tracks.slice(5, 40));
+    music.intro = pickOr(data.first && byKey(data.first), tracks.slice(5, 20));
+    music.outro = pickOr(data.last && byKey(data.last), tracks.slice(2, 12));
+    music.new = pickOr(data.debuts.top);
+    music.artist = pickOr(byArtist(a1).slice(0, 8));
+    music.days = pickOr(steady, tracks.slice(10, 30).sort((x, y) => y.days - x.days));
+    music.tower = pickOr(champ && byKey(champ), rt.filter((r) => r.place === 1).map(byKey));
+    music.feats = pickOr(feats.filter((f) => f.h.track).map((f) => byKey(f.h) ?? f.h));
+    music.songs = pickOr(tracks.slice(2, 10));
+    music.artists = pickOr(artists.slice(1, 8).map((a) => byArtist(a)[0]));
+    music['tower-a'] = pickOr(artists.slice(1, 10).flatMap((a) => byArtist(a).slice(0, 2)));
+    music.albums = pickOr(data.albums.slice(0, 5).flatMap(onAlbum));
+    music.twelve = pickOr([...data.months].reverse().map((m) => m.top && byKey(m.top)));
+    music.clock = pickOr((data.clock?.tops ?? []).slice().sort((x, y) => (Number(x.hour) === peakHour ? -1 : Number(y.hour) === peakHour ? 1 : y.plays - x.plays)).map(byKey));
+    music.records = pickOr(tracks.slice(5, 40));
     const songRow = (t, i) => (
       <li key={`${t.artist_key}-${t.track_key}`}>
         <button onClick={() => onSelect(target(t))}>
@@ -516,7 +509,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      no1 && { key: 'song', bg: heroImg, node: (
+      no1 && { key: 'song', bg: heroImg, song: music.song, node: (
         <>
           <SK>올해의 노래</SK>
           <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={heroImg} size={300} /></button>
@@ -774,7 +767,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'outro', dur: 6500, bg: heroImg, song: S(no1), node: (
+      { key: 'outro', dur: 6500, bg: heroImg, song: music.outro, node: (
         <>
           <SK>{year} Replay</SK>
           <SH>{no1 ? <>{no1.track}의 해</> : `${year}년`}</SH>

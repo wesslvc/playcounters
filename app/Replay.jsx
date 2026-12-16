@@ -1,6 +1,7 @@
 'use client';
 
 import { hiRes } from '@/lib/hires';
+import { songPicker } from '@/lib/storyMusic';
 
 import { useEffect, useMemo, useState } from 'react';
 import { artistLine, useCredits } from './useCredits';
@@ -134,28 +135,20 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
     list: tracks.slice(0, 5).map((t, i) => ({ rank: i + 1, title: t.track, sub: t.artist, value: `${n(t.plays)}회`, image: img(t) })),
     foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
   }, `replay-${data.year}-q${data.q}`);
-  const S = (t) => (t ? { artist: t.artist, track: t.track } : null);
-  // a different song on each card that has one, picked from what it shows
-  const used = new Set();
-  const pick = (...cands) => {
-    for (const c of cands.flat()) {
-      if (!c?.track) continue;
-      const k = `${c.artist_key}\u0000${c.track_key}`;
-      if (!used.has(k)) { used.add(k); return S(c); }
-    }
-    return undefined;
-  };
+  // every song once, no artist more than twice; the top song only on its own card
+  const { pick, pickOr } = songPicker(tracks, { seed: data.year * 10 + data.q });
   const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
-  const music = {
-    intro: pick(no1),
-    songs: pick(tracks.slice(1, 5)),
-    artist: pick(byArtist(a1).slice(0, 6)),
-    artists: pick(artists.slice(1, 6).map((a) => byArtist(a)[0])),
-    albums: pick(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))),
-    months: pick([...data.months].reverse().map((m) => m.top)),
-    tower: pick(tracks.slice(5, 15)),
-    new: pick(data.debuts.top),
-  };
+  const music = {};
+  music.song = pick(no1);
+  music.intro = pickOr(tracks.slice(4, 15));
+  music.outro = pickOr(tracks.slice(1, 10));
+  music.artist = pickOr(byArtist(a1).slice(0, 8));
+  music.new = pickOr(data.debuts.top);
+  music.songs = pickOr(tracks.slice(1, 6));
+  music.artists = pickOr(artists.slice(1, 6).map((a) => byArtist(a)[0]));
+  music.albums = pickOr(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album)));
+  music.months = pickOr([...data.months].reverse().map((m) => m.top));
+  music.tower = pickOr(tracks.slice(5, 15));
   const slides = [
     { key: 'intro', bg: img(no1), dur: 6000, song: music.intro, node: (
       <>
@@ -176,7 +169,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    no1 && { key: 'song', bg: img(no1), node: (
+    no1 && { key: 'song', bg: img(no1), song: music.song, node: (
       <>
         <SK>이번 분기의 노래</SK>
         <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={img(no1)} size={300} /></button>
@@ -297,7 +290,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </ol>
       </>
     ) },
-    { key: 'outro', dur: 6500, bg: img(no1), song: S(no1), node: (
+    { key: 'outro', dur: 6500, bg: img(no1), song: music.outro, node: (
       <>
         <SK>Replay · {label}</SK>
         <SH small>{no1 ? `${no1.track}의 석 달` : label}</SH>

@@ -40,7 +40,8 @@ function fetchPreview(song) {
   if (!previews.has(k)) {
     const q = new URLSearchParams();
     for (const f of ['artist', 'track', 'artist_key', 'album']) if (song[f]) q.set(f, song[f]);
-    previews.set(k, fetch(`/api/preview?v=3&${q}`) // v: past answers kept by the browser are not reused after a matching fix.then((r) => (r.ok ? r.json() : null)).catch(() => null));
+    // v: answers the browser kept from before a matching fix are not reused
+    previews.set(k, fetch(`/api/preview?v=3&${q}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   }
   return previews.get(k);
 }

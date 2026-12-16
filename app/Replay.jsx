@@ -8,6 +8,7 @@ import { familyLabel } from '@/lib/genre';
 import { Seg, Section, Cover, Stat, Delta, Count, dayLabel } from './ui';
 import { shareCard } from './share';
 import YearReplay from './YearReplay';
+import Stories, { useStoryView, SK, SH, SSub } from './Stories';
 
 const KST = 9 * 3600e3;
 const Q_MONTHS = { 1: '1–3월', 2: '4–6월', 3: '7–9월', 4: '10–12월' };
@@ -97,6 +98,163 @@ export function Export({ tracks, name, description }) {
   );
 }
 
+/** One quarter as story cards. */
+function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estimate, topGenre, onSelect }) {
+  const s = data.summary;
+  const no1 = tracks[0];
+  const a1 = artists[0];
+  const img = (t) => coverOf(songCovers, 'tracks', t);
+  const aImg = (a) => coverOf(artistCovers, 'artists', a);
+  const n = (v) => Number(v).toLocaleString();
+  const label = `${data.year} Q${data.q}`;
+  const row = (t, i) => (
+    <li key={`${t.artist_key}-${t.track_key}`}>
+      <button onClick={() => onSelect(target(t))}>
+        <span className="st-rk">{i + 1}</span>
+        <Cover src={img(t)} size={48} />
+        <span><b>{t.track}</b><em>{artistLine(t)}</em></span>
+        <span className="st-v">{n(t.plays)}회</span>
+      </button>
+    </li>
+  );
+  const share = () => shareCard({
+    kicker: `Replay · ${label}`,
+    title: no1?.track ?? label,
+    sub: no1 ? `이번 분기의 노래 · ${artistLine(no1)}` : null,
+    image: img(no1),
+    stats: [[`${Math.round(s.minutes / 60).toLocaleString()}`, '시간'], [s.plays.toLocaleString(), '재생'], [s.tracks.toLocaleString(), '곡']],
+    list: tracks.slice(0, 5).map((t, i) => ({ rank: i + 1, title: t.track, sub: t.artist, value: `${n(t.plays)}회`, image: img(t) })),
+    foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
+  }, `replay-${data.year}-q${data.q}`);
+  const slides = [
+    { key: 'intro', bg: img(no1), dur: 6000, node: (
+      <>
+        <SK>Replay · {data.year}년 {Q_MONTHS[data.q]}{data.live ? ' · 진행 중' : ''}</SK>
+        <SH>{data.year} Q{data.q}</SH>
+        <div className="st-fill">
+          <p className="st-giant"><Count value={Math.round(s.minutes / 60)} /><small>시간</small></p>
+          <SSub>석 달 동안 들은 음악</SSub>
+        </div>
+        <div className="st-stats">
+          <div><b>{estimate ? '≈' : ''}{n(s.plays)}</b><span>재생</span></div>
+          <div><b>{s.days}일</b><span>들은 날 / {s.span}일</span></div>
+          <div><b>{n(s.tracks)}</b><span>곡</span></div>
+          <div><b>{s.artists != null ? n(s.artists) : '—'}</b><span>가수</span></div>
+        </div>
+      </>
+    ) },
+    no1 && { key: 'song', bg: img(no1), node: (
+      <>
+        <SK>이번 분기의 노래</SK>
+        <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={img(no1)} size={300} /></button>
+        <p className="st-title">{no1.track}</p>
+        <p className="st-meta">{artistLine(no1)}</p>
+        <div className="st-end st-stats">
+          <div><b>{n(no1.plays)}회</b><span>재생</span></div>
+          <div><b>{no1.days}일</b><span>이 노래를 들은 날</span></div>
+        </div>
+      </>
+    ) },
+    { key: 'songs', bg: img(tracks[1]) ?? img(no1), node: (
+      <>
+        <SK>Top Songs</SK>
+        <SH small>이번 분기 가장 많이 들은 노래</SH>
+        <ol className="st-list">{tracks.slice(0, 5).map(row)}</ol>
+        <div className="st-end"><Export tracks={tracks} name={`Replay ${label}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} /></div>
+      </>
+    ) },
+    a1 && { key: 'artists', bg: aImg(a1), node: (
+      <>
+        <SK>Top Artists{topGenre ? ` · ${topGenre}` : ''}</SK>
+        <button className="st-hero-cover round" style={{ width: '52%' }} onClick={() => onSelect(target(a1))}><Cover src={aImg(a1)} size={200} round /></button>
+        <p className="st-title" style={{ textAlign: 'center' }}>{a1.artist}</p>
+        <p className="st-meta" style={{ textAlign: 'center' }}>{n(a1.plays)}회</p>
+        <ol className="st-list st-end">
+          {artists.slice(1, 5).map((a, i) => (
+            <li key={a.artist_key}>
+              <button onClick={() => onSelect(target(a))}>
+                <span className="st-rk">{i + 2}</span>
+                <Cover src={aImg(a)} size={48} round />
+                <span><b>{a.artist}</b></span>
+                <span className="st-v">{n(a.plays)}회</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </>
+    ) },
+    data.albums.length > 0 && { key: 'albums', bg: img(data.albums[0]), node: (
+      <>
+        <SK>Top Albums</SK>
+        <SH small>앨범으로 보면</SH>
+        <ol className="st-list lg">
+          {data.albums.map((a, i) => (
+            <li key={`${a.artist_key}-${a.album}`}>
+              <button onClick={() => onSelect(target(a))}>
+                <span className="st-rk">{i + 1}</span>
+                <Cover src={img(a)} size={60} />
+                <span><b>{a.album}</b><em>{a.artist}</em></span>
+                <span className="st-v">{n(a.plays)}회</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </>
+    ) },
+    { key: 'months', bg: img(data.months.find((m) => m.top)?.top), node: (
+      <>
+        <SK>Month by Month</SK>
+        <SH small>달마다 1위</SH>
+        <ol className="st-list lg">
+          {data.months.map((m) => (
+            <li key={m.month}>
+              <button disabled={!m.top} onClick={() => m.top && onSelect(target(m.top))}>
+                <span className="st-rk" style={{ fontSize: 13 }}>{m.month}월</span>
+                <Cover src={m.top ? img(m.top) : null} size={60} />
+                <span><b>{m.top?.track ?? '—'}</b><em>{m.top ? m.top.artist : '아직 기록 없음'}</em></span>
+                <span className="st-v">{m.top ? `${n(m.top.plays)}회` : ''}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </>
+    ) },
+    { key: 'new', bg: img(data.debuts.top[0]), node: (
+      <>
+        <SK>Discoveries</SK>
+        <SH small>처음 들은 곡 {n(data.debuts.total)}개<br />처음 만난 가수 {n(data.debuts.artists)}명</SH>
+        {s.busiest && <SSub>가장 많이 들은 날은 {dayLabel(s.busiest.day)} · {s.busiest.plays}회</SSub>}
+        <ol className="st-list">
+          {data.debuts.top.map((t, i) => (
+            <li key={`${t.artist_key}-${t.track_key}`}>
+              <button onClick={() => onSelect(target(t))}>
+                <span className="st-rk">{i + 1}</span>
+                <Cover src={img(t)} size={48} />
+                <span><b>{t.track}</b><em>{t.artist}</em></span>
+                <span className="st-v">{n(t.plays)}회</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </>
+    ) },
+    { key: 'outro', bg: img(no1), node: (
+      <>
+        <SK>Replay · {label}</SK>
+        <SH small>{no1 ? `${no1.track}의 석 달` : label}</SH>
+        <ol className="st-list">{tracks.slice(0, 5).map(row)}</ol>
+        <div className="st-end">
+          <button className="share-btn st-share" onClick={share}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            이미지로 공유
+          </button>
+        </div>
+      </>
+    ) },
+  ].filter(Boolean);
+  return <Stories slides={slides} label={`Replay ${label}`} />;
+}
+
 /**
  * Replay, three months at a time: the quarter's top songs, artists and
  * albums, what was new in it, each month's number one — and the songs
@@ -117,6 +275,7 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [shown, setShown] = useState(10);
+  const [view, setView] = useStoryView('replay');
   // what's on screen, for the race radio: the quarter's songs
   useEffect(() => {
     if (!pick) return;
@@ -197,14 +356,23 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
         ))}
       </div>
 
+      <div className="view-toggle">
+        <Seg size="sm" label="보기" options={[['story', '카드'], ['list', '목록']]} value={view} onChange={setView} />
+      </div>
+
       {pick && !pick.q && (
-        <YearReplay year={pick.y} source={source} estimate={estimate} version={version} onSelect={onSelect} />
+        <YearReplay year={pick.y} source={source} estimate={estimate} version={version} onSelect={onSelect} view={view} />
+      )}
+
+      {pick?.q > 0 && data && view === 'story' && (
+        <QuarterStories data={data} tracks={tracks} artists={artists} songCovers={songCovers} artistCovers={artistCovers}
+                        estimate={estimate} topGenre={topGenre} onSelect={onSelect} />
       )}
 
       {pick?.q > 0 && error && <p className="err">{error}</p>}
       {pick?.q > 0 && !error && !data && <div className="skeleton tall"><i /><i /><i /></div>}
 
-      {pick?.q > 0 && data && (
+      {pick?.q > 0 && data && view === 'list' && (
         <>
           <div className="replay-hero">
             <span className="replay-bg" style={heroImg ? { backgroundImage: `url(${heroImg})` } : undefined} aria-hidden="true" />

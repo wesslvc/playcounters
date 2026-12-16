@@ -1635,3 +1635,105 @@ form.panel .btn + .btn { margin-left:8px }
   .yr-axis { font-size:17px }
   .yr-run-line { stroke-width:3.5 }
 }
+
+/* ---------- story cards (Replay, Awards) ---------- */
+.view-toggle { display:flex; justify-content:flex-end; margin:4px 0 14px }
+.story { margin:0 auto }
+.story-ch { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 -20px 12px; padding:0 20px }
+.story-ch::-webkit-scrollbar { display:none }
+.story-ch .chip { flex:none }
+.story-wrap { display:flex; align-items:center; justify-content:center; gap:14px }
+.story-stage {
+  /* the card is always dark: every token inside reads white-on-black */
+  --ink:#F3F3F4; --ink-2:rgba(255,255,255,.74); --ink-3:rgba(255,255,255,.52);
+  --line:rgba(255,255,255,.16); --hair:rgba(255,255,255,.1);
+  --sunk:rgba(255,255,255,.1); --sunk-2:rgba(255,255,255,.22); --surface:rgba(255,255,255,.06); --bg:#0d0d0f;
+  position:relative; isolation:isolate; overflow:hidden; flex:none;
+  width:min(100%, calc((100dvh - 190px) * 9 / 16), 440px); aspect-ratio:9/16; min-height:520px;
+  border-radius:26px; background:#0d0d0f; color:var(--ink); outline:none;
+  user-select:none; -webkit-user-select:none; touch-action:pan-y; -webkit-touch-callout:none;
+  box-shadow:0 24px 60px -24px rgba(0,0,0,.6);
+}
+.story-stage:focus-visible { box-shadow:0 0 0 3px var(--ink-3) }
+.story-bg { position:absolute; inset:-80px; z-index:-2; background-size:cover; background-position:center;
+  filter:blur(56px) saturate(1.5) brightness(.75); opacity:.9; animation:fade .5s ease-out }
+.story-stage::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.15) 30%, rgba(0,0,0,.55)) }
+.story-bars { position:absolute; top:12px; left:14px; right:14px; display:flex; gap:3px; z-index:2 }
+.story-bars i { flex:1; height:2.5px; border-radius:2px; background:rgba(255,255,255,.28); overflow:hidden }
+.story-bars b { display:block; height:100%; background:#fff }
+.story-top { position:absolute; top:22px; left:16px; right:10px; display:flex; align-items:center; gap:8px; z-index:2; font-size:12.5px; font-weight:650 }
+.story-top > span:first-child { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.9 }
+.story-n { font-size:11.5px; opacity:.55; font-variant-numeric:tabular-nums }
+.story-play { display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; cursor:pointer }
+.story-play svg { width:13px; height:13px }
+.story-body { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; animation:story-in .35s cubic-bezier(.2,.7,.2,1) }
+@keyframes story-in { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
+.story-nav { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; flex:none }
+.story-nav:disabled { opacity:.3; cursor:default }
+.story-nav svg { width:18px; height:18px }
+@media (max-width:640px) { .story-nav { display:none } .story-stage { width:100%; max-height:none } }
+.story-hint { text-align:center; font-size:12px; color:var(--ink-3); margin-top:10px }
+
+/* what goes on a card */
+.st-k { font-size:13px; font-weight:650; opacity:.7; letter-spacing:-.01em }
+.st-h { font-size:clamp(30px, 9.5vw, 42px); font-weight:800; letter-spacing:-.05em; line-height:1.06; margin:6px 0 0; word-break:keep-all }
+.st-h.sm { font-size:clamp(24px, 7vw, 30px) }
+.st-sub { font-size:14.5px; color:var(--ink-2); margin-top:8px; line-height:1.5; word-break:keep-all }
+.st-fill { flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center }
+.st-end { margin-top:auto }
+.st-giant { font-size:clamp(76px, 25vw, 120px); font-weight:850; letter-spacing:-.07em; line-height:.9 }
+.st-giant small { font-size:24px; font-weight:700; letter-spacing:-.02em; margin-left:6px; opacity:.8 }
+.st-stats { display:grid; grid-template-columns:1fr 1fr; gap:16px 12px; margin-top:auto; padding-top:16px; border-top:1px solid var(--line) }
+.st-stats div b { display:block; font-size:24px; font-weight:780; letter-spacing:-.04em; line-height:1.1 }
+.st-stats div span { display:block; font-size:12px; color:var(--ink-3); margin-top:2px }
+.st-hero-cover { display:block; width:min(78%, 300px); margin:22px auto 20px; padding:0; border:0; background:none; cursor:pointer }
+.st-hero-cover .cover { width:100% !important; height:auto !important; aspect-ratio:1; border-radius:14px; box-shadow:0 24px 50px -16px rgba(0,0,0,.7) }
+.st-hero-cover.round .cover { border-radius:50% }
+.st-title { font-size:clamp(24px, 7.4vw, 32px); font-weight:800; letter-spacing:-.04em; line-height:1.12; word-break:keep-all }
+.st-meta { font-size:14px; color:var(--ink-2); margin-top:5px }
+.st-big-v { font-size:44px; font-weight:820; letter-spacing:-.05em; line-height:1 }
+.st-big-v small { font-size:17px; font-weight:650; opacity:.7; margin-left:3px; letter-spacing:0 }
+.st-list { list-style:none; padding:0; margin:18px 0 0; display:flex; flex-direction:column; gap:4px }
+.st-list button { display:grid; grid-template-columns:24px 48px minmax(0,1fr) auto; gap:12px; align-items:center; width:100%; padding:6px 0;
+  background:none; border:0; color:inherit; text-align:left; cursor:pointer }
+.st-list .st-rk { font-size:16px; font-weight:800; opacity:.6; text-align:center }
+.st-list li:first-child .st-rk { opacity:1 }
+.st-list .cover { border-radius:8px }
+.st-list b { display:block; font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.st-list em { display:block; font-style:normal; font-size:12.5px; color:var(--ink-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.st-list .st-v { font-size:13px; font-weight:650; color:var(--ink-2) }
+.st-list.lg button { grid-template-columns:24px 60px minmax(0,1fr) auto }
+.st-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 8px; margin-top:16px }
+.st-grid button { display:flex; flex-direction:column; min-width:0; padding:0; border:0; background:none; color:inherit; text-align:left; cursor:pointer }
+.st-grid .cover { width:100% !important; height:auto !important; aspect-ratio:1; border-radius:8px; margin-bottom:5px }
+.st-grid i { font-style:normal; font-size:10.5px; font-weight:700; opacity:.6 }
+.st-grid b { font-size:12px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.st-grid.four { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.st-row-cards { display:flex; flex-direction:column; gap:10px; margin-top:18px }
+.st-chart { margin-top:18px }
+.st-note { font-size:12px; color:var(--ink-3); margin-top:10px; line-height:1.5 }
+.st-share { align-self:flex-start; margin-top:14px }
+.st-pill { display:inline-block; font-size:11.5px; font-weight:650; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,.14); margin-left:6px; vertical-align:middle }
+.story-stage .export { margin:14px 0 0 }
+.story-stage .btn { background:#fff; color:#0d0d0f }
+.story-stage .btn.ghost { background:rgba(255,255,255,.12); color:#fff; border-color:transparent }
+.story-stage .yr-card { background:none; border:0; padding:0 }
+.story-stage .yr-tip { background:#fff; color:#0d0d0f }
+.story-stage .yr-months { height:200px }
+.story-stage .yr-clock-card { grid-template-columns:1fr; gap:10px }
+.story-stage .yr-clock { max-width:220px }
+.story-stage .yr-run-dot { stroke:#0d0d0f }
+.story-stage .yr-run-name, .story-stage .yr-axis { fill:#fff }
+.story-stage .yr-axis { opacity:.55 }
+.story-stage .yr-abars button { padding:6px 0 }
+.story-stage .yr-abars button:hover { background:none }
+.story-stage .share-btn { margin-top:0 }
+.yr-heat-v svg { min-width:0 }
+.yr-heat-m.mid { text-anchor:middle }
+.st-hero-cover .cover.round { border-radius:50% }
+.st-giant { white-space:nowrap }
+.st-giant.long { font-size:clamp(54px, 16vw, 80px) }
+.story-stage .yr-run-name { font-size:15px }
+.story-stage .yr-axis { font-size:12.5px }
+.story-stage .yr-run-line { stroke-width:2.5 }
+.st-list.plain button { grid-template-columns:60px minmax(0,1fr) }

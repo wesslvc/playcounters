@@ -5,7 +5,8 @@ import { AWARD_GROUPS, gpRecords, formatValue } from '@/lib/awards';
 import { artistLine, useCredits } from './useCredits';
 import { useCovers, coverOf } from './useCovers';
 import { loadCareer, loadRecords } from './data';
-import { Cover, Stat, dayLabel } from './ui';
+import { Cover, Stat, Seg, dayLabel } from './ui';
+import Stories, { useStoryView, SK, SH, SSub } from './Stories';
 import { ListenCalendar, ListenClock } from './Patterns';
 
 const ym = (d) => {
@@ -248,6 +249,124 @@ function ClubRoster({ def, list, covers, onSelect }) {
   );
 }
 
+/** The record book as story cards: a chapter per group, a card per record. */
+function AwardStories({ records, covers, onSelect }) {
+  const me = records.me ?? {};
+  const mode = (h) => (h.track ? 'tracks' : 'artists');
+  const pic = (h) => coverOf(covers[mode(h)], mode(h), h);
+  const n = (v) => Number(v).toLocaleString();
+  const name = (h) => h.track ?? h.artist;
+  const val = (def, h) => { const v = formatValue(def, h.value); return <>{v.v}<small>{v.unit}</small></>; };
+  const rows = (list, def, from) => (
+    <ol className="st-list">
+      {list.map((h, i) => (
+        <li key={`${h.artist_key}\u0000${h.track_key ?? ''}`}>
+          <button onClick={() => onSelect(target(h))}>
+            <span className="st-rk">{from + i}</span>
+            <Cover src={pic(h)} size={48} round={!h.track} />
+            <span><b>{name(h)}</b>{h.track && <em>{artistLine(h)}</em>}</span>
+            <span className="st-v">{def ? <>{formatValue(def, h.value).v}{formatValue(def, h.value).unit}</> : null}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+  const club = (def, list, kind) => {
+    const members = kind === 'artists'
+      ? [...list].sort((a, b) => String(a.reached_at).localeCompare(String(b.reached_at)))
+      : [...list].sort((a, b) => String(a.to).localeCompare(String(b.to)) || a.value - b.value);
+    const latest = members[members.length - 1];
+    const took = (h) => { const v = formatValue(def, h.value); return `${v.v}${v.unit} 만에`; };
+    const at = (h) => (kind === 'artists' ? `${dayLabel(h.reached_at)} ${String(h.reached_at).slice(11, 16)}` : dayLabel(h.to));
+    return (
+      <>
+        <SK>{kind === 'artists' ? '최근 1000회 달성' : '최근 100회 달성'}</SK>
+        <SH small>{kind === 'artists' ? '1000 Club' : '100 Club'} · {members.length}{kind === 'artists' ? '팀' : '곡'}</SH>
+        <button className="st-hero-cover" style={{ width: '50%', margin: '14px 0 16px' }} onClick={() => onSelect(target(latest))}>
+          <Cover src={pic(latest)} size={220} round={kind === 'artists'} />
+        </button>
+        <p className="st-title">{name(latest)}</p>
+        <p className="st-meta">{latest.track ? `${artistLine(latest)} · ` : ''}{at(latest)} · {took(latest)}</p>
+        <div className="st-end">
+          {members.length > 1 && <p className="st-note">그 전에 들어온 {kind === 'artists' ? '가수' : '곡'}</p>}
+          {members.length > 1 && (
+            <ol className="st-list" style={{ marginTop: 6 }}>
+              {members.slice(-4, -1).reverse().map((h, i) => (
+                <li key={i}>
+                  <button onClick={() => onSelect(target(h))}>
+                    <span className="st-rk">{members.length - 1 - i}</span>
+                    <Cover src={pic(h)} size={44} round={kind === 'artists'} />
+                    <span><b>{name(h)}</b><em>{took(h)}</em></span>
+                    <span className="st-v">{kind === 'artists' ? shortDay(h.reached_at) : shortDay(h.to)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </>
+    );
+  };
+
+  const slides = [{
+    key: 'me', chapter: '요약', dur: 6000, node: (
+      <>
+        <SK>{me.first_day ? `${dayLabel(me.first_day)}부터` : 'Awards'}</SK>
+        <SH>Awards</SH>
+        <SSub>지금까지의 기록들</SSub>
+        <div className="st-fill">
+          <p className={n(me.plays ?? 0).length > 5 ? 'st-giant long' : 'st-giant'}>{n(me.plays ?? 0)}<small>회</small></p>
+          <SSub>{n(me.tracks ?? 0)}곡을 들었어요</SSub>
+        </div>
+        <div className="st-stats">
+          <div><b>{me.listening_streak ? `${me.listening_streak.value}일` : '—'}</b><span>최장 연속 청취{me.listening_streak ? ` · ${shortDay(me.listening_streak.to)}까지` : ''}</span></div>
+          <div><b>{me.busiest_day ? `${me.busiest_day.value}회` : '—'}</b><span>하루 최다{me.busiest_day ? ` · ${shortDay(me.busiest_day.from)}` : ''}</span></div>
+        </div>
+      </>
+    ),
+  }];
+  for (const g of AWARD_GROUPS) {
+    for (const def of g.items) {
+      const list = records[def.key];
+      if (!Array.isArray(list) || !list.length) continue;
+      if (def.banner || def.roster) {
+        slides.push({ key: def.key, chapter: g.title, bg: null, node: club(def, list, def.banner ? 'artists' : 'tracks') });
+        const last = def.banner
+          ? [...list].sort((a, b) => String(a.reached_at).localeCompare(String(b.reached_at))).at(-1)
+          : [...list].sort((a, b) => String(a.to).localeCompare(String(b.to))).at(-1);
+        slides[slides.length - 1].bg = pic(last);
+        continue;
+      }
+      const [first, ...rest] = list;
+      const w = when(def, first);
+      slides.push({
+        key: def.key, chapter: g.title, bg: pic(first), node: (
+          <>
+            <SK>{g.title} · {g.sub}</SK>
+            <SH small>{def.title}{def.tag && <span className="st-pill">{def.tag}</span>}</SH>
+            <SSub>{def.note}</SSub>
+            <div className="st-fill">
+              <button className="st-hero-cover" style={{ width: '50%', margin: '10px 0 14px' }} onClick={() => onSelect(target(first))}>
+                <Cover src={pic(first)} size={200} round={!first.track} />
+              </button>
+              <p className="st-big-v">{val(def, first)}</p>
+              <p className="st-title" style={{ marginTop: 10 }}>{name(first)}</p>
+              <p className="st-meta">{first.track ? artistLine(first) : ''}{first.track && w ? ' · ' : ''}{w ?? ''}</p>
+            </div>
+            {rest.length > 0 && (
+              <div className="st-end">
+                {rows(rest.slice(0, 2), def, 2)}
+                {rest.length > 2 && <p className="st-note">외 {rest.length - 2}{first.track ? '곡' : '팀'}</p>}
+              </div>
+            )}
+          </>
+        ),
+      });
+    }
+  }
+  return <Stories slides={slides} label="Awards" />;
+}
+
 /**
  * The record book: every category's holder and the two behind them —
  * dominance (who owned the days, weeks and months), velocity (how fast a
@@ -258,6 +377,7 @@ function ClubRoster({ def, list, covers, onSelect }) {
 export default function Records({ source, estimate, version, calendar, onSelect, onContext }) {
   // one group at a time, the 1000 Club first, rather than one long scroll
   const [group, setGroup] = useState(AWARD_GROUPS[0].key);
+  const [view, setView] = useStoryView('awards');
   useEffect(() => { onContext?.({ view: 'records', label: 'Awards' }); }, [onContext]);
   const [plays, setPlays] = useState(null);
   const [career, setCareer] = useState(null);
@@ -285,8 +405,23 @@ export default function Records({ source, estimate, version, calendar, onSelect,
   if (!records) return <div className="skeleton tall"><i /><i /><i /><i /></div>;
   const me = records.me ?? {};
 
+  const toggle = (
+    <div className="view-toggle">
+      <Seg size="sm" label="보기" options={[['story', '카드'], ['list', '목록']]} value={view} onChange={setView} />
+    </div>
+  );
+  if (view === 'story') {
+    return (
+      <section className="view records">
+        {toggle}
+        <AwardStories records={records} covers={covers} onSelect={onSelect} />
+      </section>
+    );
+  }
+
   return (
     <section className="view records">
+      {toggle}
       <div className="hero">
         <p className="hero-k">{me.first_day ? `${dayLabel(me.first_day)}부터` : ''}</p>
         <h1 className="hero-t">Awards</h1>

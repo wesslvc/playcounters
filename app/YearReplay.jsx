@@ -8,6 +8,7 @@ import { familyLabel, artistColor } from '@/lib/genre';
 import { Section, Cover, Stat, Count, dayLabel, shortDay } from './ui';
 import { shareCard } from './share';
 import { Export } from './Replay';
+import Stories, { SK, SH, SSub } from './Stories';
 
 const KST = 9 * 3600e3;
 const DOW = ['월', '화', '수', '목', '금', '토', '일'];
@@ -44,7 +45,7 @@ function MonthBars({ months, live }) {
   return (
     <div className="yr-card">
       <p className="yr-lede"><b>{peak.month}월</b>에 가장 많이 들었어요 · {n(hours(peak.minutes))}시간</p>
-      <div className="yr-months" ref={t.box} onMouseLeave={t.hide}>
+      <div className="yr-months" ref={t.box} onMouseLeave={t.hide} data-interactive>
         {months.map((m) => (
           <div key={m.month} className="yr-mcol"
                onMouseMove={(e) => t.show(e, <><b>{m.month}월</b>{n(hours(m.minutes))}시간 · {n(m.plays)}회 · {m.days}일</>)}
@@ -62,7 +63,7 @@ function MonthBars({ months, live }) {
 }
 
 /** Every day of the year in a grid: weeks across, Monday to Sunday down. */
-function Heatmap({ year, days }) {
+function Heatmap({ year, days, vertical }) {
   const t = useTip();
   const by = useMemo(() => new Map(days.map((d) => [d.day, d])), [days]);
   const start = Date.UTC(year, 0, 1);
@@ -85,6 +86,34 @@ function Heatmap({ year, days }) {
     return { m: m + 1, col: Math.floor((i + lead) / 7) };
   });
   const S = 11; const G = 3;
+  const tipOf = (c) => <><b>{dayLabel(c.day)}</b>{c.d ? `${n(c.d.plays)}회 · ${n(Math.round(c.d.minutes))}분` : '안 들음'}</>;
+  if (vertical) {
+    // one row per month, the days across: the shape a tall card can hold
+    const V = 9; const VG = 2.4; const X = 24; const RS = V + VG + 8;
+    return (
+      <div className="yr-card">
+        <div className="yr-heat yr-heat-v" ref={t.box} onMouseLeave={t.hide} data-interactive>
+          <svg viewBox={`0 0 ${X + 31 * (V + VG)} ${12 + 12 * RS}`} role="img" aria-label={`${year}년 날마다 들은 양`}>
+            {[1, 10, 20, 31].map((d) => <text key={d} x={X + (d - 1) * (V + VG) + V / 2} y={8} className="yr-heat-m mid">{d}</text>)}
+            {Array.from({ length: 12 }, (_, m) => <text key={m} x={0} y={12 + m * RS + 7.6} className="yr-heat-m">{m + 1}월</text>)}
+            {cells.map((c) => {
+              const m = Number(c.day.slice(5, 7)) - 1;
+              const d = Number(c.day.slice(8, 10)) - 1;
+              return (
+                <rect key={c.day} x={X + d * (V + VG)} y={12 + m * RS} width={V} height={V} rx={2}
+                      className={`yr-l${level(c.d?.plays)}`}
+                      onMouseMove={(e) => t.show(e, tipOf(c))} onTouchStart={(e) => t.show(e, tipOf(c))} />
+              );
+            })}
+          </svg>
+          {t.node}
+        </div>
+        <div className="yr-heat-key" aria-hidden="true">
+          <span>적게</span>{[0, 1, 2, 3, 4, 5].map((l) => <i key={l} className={`yr-l${l}`} />)}<span>많이</span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="yr-card">
       <div className="yr-heat" ref={t.box} onMouseLeave={t.hide}>
@@ -96,8 +125,8 @@ function Heatmap({ year, days }) {
           {cells.map((c) => (
             <rect key={c.day} x={22 + c.col * (S + G)} y={16 + c.row * (S + G)} width={S} height={S} rx={2.5}
                   className={`yr-l${level(c.d?.plays)}`}
-                  onMouseMove={(e) => t.show(e, <><b>{dayLabel(c.day)}</b>{c.d ? `${n(c.d.plays)}회 · ${n(Math.round(c.d.minutes))}분` : '안 들음'}</>)}
-                  onTouchStart={(e) => t.show(e, <><b>{dayLabel(c.day)}</b>{c.d ? `${n(c.d.plays)}회 · ${n(Math.round(c.d.minutes))}분` : '안 들음'}</>)} />
+                  onMouseMove={(e) => t.show(e, tipOf(c))}
+                  onTouchStart={(e) => t.show(e, tipOf(c))} />
           ))}
         </svg>
         {t.node}
@@ -139,7 +168,7 @@ function Clock({ clock }) {
   };
   return (
     <div className="yr-card yr-clock-card">
-      <div className="yr-clock" ref={t.box} onMouseLeave={t.hide}>
+      <div className="yr-clock" ref={t.box} onMouseLeave={t.hide} data-interactive>
         <svg viewBox="0 0 240 240" role="img" aria-label="시간대별 재생">
           <circle cx={C} cy={C} r={R1} className="yr-clock-ring" />
           {hrs.map((v, h) => (
@@ -172,22 +201,22 @@ function Clock({ clock }) {
 }
 
 /** The year's five biggest artists through the twelve monthly races. */
-function Bump({ runs, months, live, onSelect }) {
+function Bump({ runs, months, live, onSelect, narrow }) {
   const [on, setOn] = useState(null);
   const nowM = new Date(Date.now() + KST).getUTCMonth() + 1;
   const last = live ? nowM : 12;
-  const W = 640; const H = 300; const L = 18; const Rr = 128; const T = 18; const B = 28;
+  const W = narrow ? 400 : 640; const H = narrow ? 330 : 300; const L = 10; const Rr = narrow ? 104 : 128; const T = 18; const B = 28;
   const x = (i) => L + (i * (W - L - Rr)) / 11;
   const OUT = 11;
   const y = (p) => T + ((Math.min(p, OUT) - 1) * (H - T - B)) / (OUT - 1);
   if (!runs.length) return null;
   const ends = runs.map((r) => { const p = r.places[last - 1]; return { k: r.artist_key, y: y(p ? p.place : OUT) }; })
     .sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i += 1) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 14);
+  for (let i = 1; i < ends.length; i += 1) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + (narrow ? 17 : 14));
   const labelY = new Map(ends.map((e) => [e.k, e.y]));
   return (
     <div className="yr-card yr-bump">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top 5 가수의 달별 순위">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top 5 가수의 달별 순위" data-interactive>
         {[1, 5, 10].map((p) => (
           <g key={p}><line x1={L} x2={x(11)} y1={y(p)} y2={y(p)} className="yr-grid" /><text x={x(11) + 8} y={y(p) + 3.5} className="yr-axis">{p}위</text></g>
         ))}
@@ -209,7 +238,7 @@ function Bump({ runs, months, live, onSelect }) {
                   <title>{`${r.artist} · ${i + 1}월 ${p ? `${p.place}위 · ${p.plays}회` : 'Top 10 밖'}`}</title>
                 </circle>
               ))}
-              {end && <text x={W - Rr + 34} y={labelY.get(r.artist_key) + 4} className="yr-run-name">{r.artist}</text>}
+              {end && <text x={W - Rr + (narrow ? 32 : 34)} y={labelY.get(r.artist_key) + 4} className="yr-run-name">{r.artist}</text>}
             </g>
           );
         })}
@@ -276,7 +305,7 @@ function Genres({ rows }) {
 const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
 const local = (at) => new Date(new Date(at).getTime() + KST).toISOString();
 
-export default function YearReplay({ year, source, estimate, version, onSelect }) {
+export default function YearReplay({ year, source, estimate, version, onSelect, view = 'list' }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [shown, setShown] = useState(10);
@@ -321,6 +350,222 @@ export default function YearReplay({ year, source, estimate, version, onSelect }
   const a1Share = a1 ? Number(a1.plays) / s.plays : 0;
   const loyal = s.top10Share;
   const taste = loyal > 0.55 ? '한 우물 파는 편' : loyal > 0.35 ? '좋아하는 가수 위주로' : '여기저기 넓게';
+  const share = () => shareCard({
+    kicker: `${year} Replay`,
+    title: no1?.track ?? `${year}`,
+    sub: no1 ? `올해의 노래 · ${artistLine(no1)}` : null,
+    image: heroImg,
+    stats: [[n(hours(s.minutes)), '시간'], [n(s.plays), '재생'], [n(s.artists), '가수']],
+    list: tracks.slice(0, 5).map((t, i) => ({ rank: i + 1, title: t.track, sub: t.artist, value: `${n(t.plays)}회`, image: coverOf(songCovers, 'tracks', t) })),
+    foot: `${year}년 연말결산 · playcounters`,
+  }, `replay-${year}`);
+
+  if (view === 'story') {
+    const peak = data.months.reduce((a, b) => (b.minutes > a.minutes ? b : a), data.months[0]);
+    const songRow = (t, i) => (
+      <li key={`${t.artist_key}-${t.track_key}`}>
+        <button onClick={() => onSelect(target(t))}>
+          <span className="st-rk">{i + 1}</span>
+          <Cover src={coverOf(songCovers, 'tracks', t)} size={48} />
+          <span><b>{t.track}</b><em>{artistLine(t)}</em></span>
+          <span className="st-v">{n(t.plays)}회</span>
+        </button>
+      </li>
+    );
+    const slides = [
+      { key: 'intro', bg: heroImg, dur: 6000, node: (
+        <>
+          <SK>{year} Replay{data.live ? ' · 진행 중' : ''}</SK>
+          <SH>올해 음악을<br />이만큼 들었어요</SH>
+          <div className="st-fill">
+            <p className="st-giant"><Count value={hours(s.minutes)} /><small>시간</small></p>
+            <SSub>하루 평균 {perDay}분{vs != null ? ` · 작년보다 ${Math.abs(vs)}% ${vs >= 0 ? '더' : '덜'}` : ''}</SSub>
+          </div>
+          <div className="st-stats">
+            <div><b>{estimate ? '≈' : ''}{n(s.plays)}</b><span>재생</span></div>
+            <div><b>{s.days}일</b><span>들은 날 / {s.span}일</span></div>
+            <div><b>{n(s.tracks)}</b><span>곡</span></div>
+            <div><b>{n(s.artists)}</b><span>가수</span></div>
+          </div>
+        </>
+      ) },
+      no1 && { key: 'song', bg: heroImg, node: (
+        <>
+          <SK>올해의 노래</SK>
+          <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={heroImg} size={300} /></button>
+          <p className="st-title">{no1.track}</p>
+          <p className="st-meta">{artistLine(no1)}</p>
+          <div className="st-end st-stats">
+            <div><b>{n(no1.plays)}회</b><span>재생</span></div>
+            <div><b>{no1.days}일</b><span>이 노래를 들은 날</span></div>
+          </div>
+        </>
+      ) },
+      { key: 'songs', bg: coverOf(songCovers, 'tracks', tracks[1]) ?? heroImg, node: (
+        <>
+          <SK>Top Songs</SK>
+          <SH small>올해 가장 많이 들은 노래</SH>
+          <ol className="st-list">{tracks.slice(0, 5).map(songRow)}</ol>
+          <div className="st-end"><Export tracks={tracks} name={`Replay ${year}`} description={`${year}년 가장 많이 들은`} /></div>
+        </>
+      ) },
+      a1 && { key: 'artist', bg: a1Img, node: (
+        <>
+          <SK>올해의 가수</SK>
+          <button className="st-hero-cover round" onClick={() => onSelect(target(a1))}><Cover src={a1Img} size={300} round /></button>
+          <p className="st-title">{a1.artist}</p>
+          <p className="st-meta">재생 열 번 중 {Math.max(1, Math.round(a1Share * 10))}번은 이 가수였어요</p>
+          <div className="st-end st-stats">
+            <div><b>{n(a1.plays)}회</b><span>재생</span></div>
+            <div><b>{n(hours(Number(a1.minutes)))}시간</b><span>함께한 시간</span></div>
+          </div>
+        </>
+      ) },
+      { key: 'artists', bg: coverOf(artistCovers, 'artists', artists[1]) ?? a1Img, node: (
+        <>
+          <SK>Top Artists</SK>
+          <SH small>들은 시간으로 줄 세우면</SH>
+          <div className="st-chart"><ArtistBars artists={artists.slice(0, 6)} covers={artistCovers} onSelect={onSelect} /></div>
+        </>
+      ) },
+      data.albums.length > 0 && { key: 'albums', bg: coverOf(songCovers, 'tracks', data.albums[0]), node: (
+        <>
+          <SK>Top Albums</SK>
+          <SH small>앨범으로 보면</SH>
+          <ol className="st-list lg">
+            {data.albums.slice(0, 5).map((a, i) => (
+              <li key={`${a.artist_key}-${a.album}`}>
+                <button onClick={() => onSelect(target(a))}>
+                  <span className="st-rk">{i + 1}</span>
+                  <Cover src={coverOf(songCovers, 'tracks', a)} size={60} />
+                  <span><b>{a.album}</b><em>{a.artist} · {a.tracks}곡</em></span>
+                  <span className="st-v">{n(a.plays)}회</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) },
+      { key: 'months', node: (
+        <>
+          <SK>한 해의 흐름</SK>
+          <SH small>{peak.month}월이<br />제일 뜨거웠어요</SH>
+          <SSub>{peak.month}월에만 {n(hours(peak.minutes))}시간 · {n(peak.plays)}회</SSub>
+          <div className="st-fill"><MonthBars months={data.months} live={data.live} /></div>
+        </>
+      ) },
+      { key: 'twelve', bg: coverOf(songCovers, 'tracks', data.months.find((m) => m.top)?.top), node: (
+        <>
+          <SK>열두 달의 1위</SK>
+          <SH small>매달의 그랑프리 우승곡</SH>
+          <div className="st-grid four">
+            {data.months.map((m) => (
+              <button key={m.month} disabled={!m.top} onClick={() => m.top && onSelect(target(m.top))}>
+                <Cover src={m.top ? coverOf(songCovers, 'tracks', m.top) : null} size={80} />
+                <i>{m.month}월</i>
+                <b>{m.top?.track ?? '—'}</b>
+              </button>
+            ))}
+          </div>
+        </>
+      ) },
+      data.runs.length > 0 && { key: 'bump', node: (
+        <>
+          <SK>Top 5 가수의 한 해</SK>
+          <SH small>달마다 순위가<br />이렇게 움직였어요</SH>
+          <div className="st-fill"><Bump runs={data.runs} months={data.months} live={data.live} onSelect={onSelect} narrow /></div>
+        </>
+      ) },
+      { key: 'days', node: (
+        <>
+          <SK>365일</SK>
+          <SH small>{s.days}일 들었고<br />{s.streak.days}일 연속이 최고</SH>
+          <div className="st-fill st-chart"><Heatmap year={year} days={data.days} vertical /></div>
+        </>
+      ) },
+      { key: 'clock', node: (
+        <>
+          <SK>언제 듣나</SK>
+          <div className="st-fill"><Clock clock={data.clock} /></div>
+        </>
+      ) },
+      { key: 'taste', node: (
+        <>
+          <SK>취향</SK>
+          <SH small>{taste}</SH>
+          <div className="st-chart">
+            <p className="st-big-v">{Math.round(loyal * 100)}<small>%</small></p>
+            <p className="st-meta">Top 10 가수가 차지한 재생</p>
+            <div className="yr-meter"><i style={{ width: `${loyal * 100}%` }} /></div>
+            <p className="st-note">나머지 {Math.round((1 - loyal) * 100)}%는 {n(Math.max(0, s.artists - 10))}명이 나눠 가졌어요</p>
+          </div>
+          {genreList.length > 0 && <div className="st-end"><Genres rows={genreList.slice(0, 5)} /></div>}
+        </>
+      ) },
+      { key: 'new', bg: coverOf(songCovers, 'tracks', data.debuts.top[0]), node: (
+        <>
+          <SK>새로 만난 것들</SK>
+          <SH small>처음 들은 곡 {n(data.debuts.total)}개<br />처음 만난 가수 {n(data.debuts.artists)}명</SH>
+          {data.debuts.topArtists[0] && <SSub>올해의 발견은 {data.debuts.topArtists[0].artist}</SSub>}
+          <ol className="st-list">
+            {data.debuts.top.map((t, i) => (
+              <li key={`${t.artist_key}-${t.track_key}`}>
+                <button onClick={() => onSelect(target(t))}>
+                  <span className="st-rk">{i + 1}</span>
+                  <Cover src={coverOf(songCovers, 'tracks', t)} size={48} />
+                  <span><b>{t.track}</b><em>{t.artist} · {shortDay(local(t.first_at))} 처음</em></span>
+                  <span className="st-v">{n(t.plays)}회</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) },
+      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), node: (
+        <>
+          <SK>올해의 기록</SK>
+          <div className="st-stats" style={{ marginTop: 18, borderTop: 0, paddingTop: 0 }}>
+            {s.busiest && <div><b>{n(s.busiest.plays)}회</b><span>가장 많이 들은 날 · {shortDay(s.busiest.day)}</span></div>}
+            <div><b>{s.streak.days}일</b><span>최장 연속{s.streak.from ? ` · ${shortDay(s.streak.from)}–${shortDay(s.streak.to)}` : ''}</span></div>
+            <div><b>{perDay}분</b><span>하루 평균</span></div>
+            {s.prev && <div><b>{vs >= 0 ? '+' : ''}{vs}%</b><span>작년 대비</span></div>}
+          </div>
+          <div className="st-end">
+            <div className="st-row-cards">
+              {[['올해 첫 곡', data.first], ['올해 마지막 곡', data.last]].filter(([, p]) => p).map(([k, p]) => (
+                <ol key={k} className="st-list lg plain" style={{ marginTop: 0 }}>
+                  <li>
+                    <button onClick={() => onSelect(target(p))}>
+                      <Cover src={coverOf(songCovers, 'tracks', p)} size={60} />
+                      <span><em>{k} · {shortDay(local(p.played_at))}</em><b>{p.track}</b><em>{p.artist}</em></span>
+                    </button>
+                  </li>
+                </ol>
+              ))}
+            </div>
+          </div>
+        </>
+      ) },
+      { key: 'outro', bg: heroImg, node: (
+        <>
+          <SK>{year} Replay</SK>
+          <SH>{no1 ? <>{no1.track}의 해</> : `${year}년`}</SH>
+          <ol className="st-list">{tracks.slice(0, 5).map(songRow)}</ol>
+          <div className="st-end">
+            <div className="st-stats">
+              <div><b>{n(hours(s.minutes))}시간</b><span>들은 시간</span></div>
+              <div><b>{a1?.artist ?? '—'}</b><span>올해의 가수</span></div>
+            </div>
+            <button className="share-btn st-share" onClick={share}>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              이미지로 공유
+            </button>
+          </div>
+        </>
+      ) },
+    ].filter(Boolean);
+    return <Stories slides={slides} label={`${year} Replay`} />;
+  }
 
   return (
     <div className="yr">
@@ -342,15 +587,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect }
             <Stat value={n(s.artists)} label="가수" />
             <Stat value={`${s.days}`} label={`들은 날 / ${s.span}일`} />
           </div>
-          <button className="share-btn" onClick={() => shareCard({
-            kicker: `${year} Replay`,
-            title: no1?.track ?? `${year}`,
-            sub: no1 ? `올해의 노래 · ${artistLine(no1)}` : null,
-            image: heroImg,
-            stats: [[n(hours(s.minutes)), '시간'], [n(s.plays), '재생'], [n(s.artists), '가수']],
-            list: tracks.slice(0, 5).map((t, i) => ({ rank: i + 1, title: t.track, sub: t.artist, value: `${n(t.plays)}회`, image: coverOf(songCovers, 'tracks', t) })),
-            foot: `${year}년 연말결산 · playcounters`,
-          }, `replay-${year}`)}>
+          <button className="share-btn" onClick={share}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             이미지로 공유
           </button>

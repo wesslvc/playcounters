@@ -46,7 +46,7 @@ export async function GET(req) {
   };
 
   const [tracks, artists, daily, prevDaily, trackRaces, artistRaces, debuts, debutArtists,
-    artistCount, trackCount, clock, first, last] = await Promise.all([
+    artistCount, trackCount, clock, first, last, srcTotals, srcDays] = await Promise.all([
     top('tracks', 100),
     top('artists', 50),
     rpcAll('daily_totals', { ...base, ...win, p_estimate: estimate }, 400),
@@ -60,6 +60,8 @@ export async function GET(req) {
     db.rpc('play_clock', { ...base, ...win, p_estimate: estimate }),
     edge(true),
     edge(false),
+    db.rpc('source_totals', { p_user: userId, ...win }),
+    rpcAll('source_daily', { p_user: userId, ...win, p_tz: TZ }, 1500),
   ]);
   const failed = [tracks, artists, daily].find((r) => r.error);
   if (failed) return NextResponse.json({ error: failed.error.message }, { status: 500 });
@@ -123,6 +125,13 @@ export async function GET(req) {
     artists: artistRows,
     albums: [...albums.values()].sort((a, b) => b.plays - a.plays).slice(0, 10),
     months, runs, days,
+    // every monthly race's top ten, songs and artists, for the standings tower
+    rounds: {
+      tracks: (trackRaces.data ?? []).map(({ mo, place, artist, track, artist_key, track_key, plays }) => ({ mo, place, artist, track, artist_key, track_key, plays })),
+      artists: (artistRaces.data ?? []).map(({ mo, place, artist, artist_key, plays }) => ({ mo, place, artist, artist_key, plays })),
+    },
+    sources: srcTotals.data ?? [],
+    sourceDays: srcDays.data ?? [],
     clock: clock.data ?? { grid: [], tops: [] },
     debuts: {
       total: Number(debuts.data?.[0]?.total ?? 0),

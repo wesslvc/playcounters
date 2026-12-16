@@ -15,7 +15,8 @@ const DUR = 7000;
  * (all of it on a phone), with `head` (a period picker, say) and a close
  * button above it.
  *
- * slides: [{ key, bg?, chapter?, dur?, node }]. With chapters, the bars at the
+ * slides: [{ key, bg?, photo?, chapter?, dur?, node }]. `photo` fills the card
+ * sharp (an artist's picture, say); `bg` is blurred behind. With chapters, the bars at the
  * top count the cards of the current chapter, and the chapters are listed
  * above the card to jump between.
  */
@@ -149,7 +150,9 @@ export default function Stories({ slides, label, head, onClose }) {
         onPointerCancel={() => { touch.current = null; setHeld(false); }}
         onPointerLeave={() => { if (touch.current) { touch.current = null; setHeld(false); } }}
       >
-        {slide.bg && <span key={slide.bg} className="story-bg" style={{ backgroundImage: `url(${slide.bg})` }} aria-hidden="true" />}
+        {slide.photo
+          ? <span key={slide.photo} className="story-photo" style={{ backgroundImage: `url(${slide.photo})` }} aria-hidden="true" />
+          : slide.bg && <span key={slide.bg} className="story-bg" style={{ backgroundImage: `url(${slide.bg})` }} aria-hidden="true" />}
         <div className="story-bars" aria-hidden="true">
           {inChapter.map(([s, k]) => (
             <i key={s.key}><b style={{ width: k < at ? '100%' : k > at ? '0%' : `${(t / dur) * 100}%` }} /></i>

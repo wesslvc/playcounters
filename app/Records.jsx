@@ -339,16 +339,19 @@ function AwardStories({ records, covers, onSelect, onClose }) {
       }
       const [first, ...rest] = list;
       const w = when(def, first);
+      const isArtist = !first.track;
       slides.push({
-        key: def.key, chapter: g.title, bg: pic(first), node: (
+        key: def.key, chapter: g.title, bg: pic(first), photo: isArtist ? pic(first) : undefined, node: (
           <>
             <SK>{g.title} · {g.sub}</SK>
             <SH small>{def.title}{def.tag && <span className="st-pill">{def.tag}</span>}</SH>
             <SSub>{def.note}</SSub>
-            <div className="st-fill">
-              <button className="st-hero-cover" style={{ width: '50%', margin: '10px 0 14px' }} onClick={() => onSelect(target(first))}>
-                <Cover src={pic(first)} size={200} round={!first.track} />
-              </button>
+            <div className={isArtist ? 'st-fill st-fill-end' : 'st-fill'}>
+              {!isArtist && (
+                <button className="st-hero-cover" style={{ width: '50%', margin: '10px 0 14px' }} onClick={() => onSelect(target(first))}>
+                  <Cover src={pic(first)} size={200} />
+                </button>
+              )}
               <p className="st-big-v">{val(def, first)}</p>
               <p className="st-title" style={{ marginTop: 10 }}>{name(first)}</p>
               <p className="st-meta">{first.track ? artistLine(first) : ''}{first.track && w ? ' · ' : ''}{w ?? ''}</p>

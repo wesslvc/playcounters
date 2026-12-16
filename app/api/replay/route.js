@@ -41,7 +41,7 @@ export async function GET(req) {
     ...base, p_from: iso(a), p_to: iso(b), p_mode: mode, p_limit: limit, p_days: false, p_estimate: estimate,
   });
 
-  const [tracks, artists, prev, daily, debuts, debutArtists, artistCount, trackCount, races] = await Promise.all([
+  const [tracks, artists, prev, daily, debuts, debutArtists, artistCount, trackCount, races, srcTotals, srcDays] = await Promise.all([
     top(from, to, 'tracks', 100),
     top(from, to, 'artists', 25),
     top(prevFrom, from, 'tracks', 200),
@@ -52,6 +52,8 @@ export async function GET(req) {
     db.rpc('item_count', { ...base, p_from: iso(from), p_to: iso(to), p_mode: 'tracks' }),
     // each month's number one is its Grand Prix winner: the same race, the same rule
     rpcAll('season_races', { ...base, p_from: iso(from), p_to: iso(to), p_mode: 'tracks', p_estimate: estimate }, 200),
+    db.rpc('source_totals', { p_user: userId, p_from: iso(from), p_to: iso(to) }),
+    rpcAll('source_daily', { p_user: userId, p_from: iso(from), p_to: iso(to), p_tz: TZ }, 400),
   ]);
   const failed = [tracks, artists, daily].find((r) => r.error);
   if (failed) return NextResponse.json({ error: failed.error.message }, { status: 500 });
@@ -94,6 +96,11 @@ export async function GET(req) {
     albums: [...albums.values()].sort((a, b) => b.plays - a.plays).slice(0, 5)
       .map(({ cover, ...a }) => ({ ...a, track: cover.track })),
     prevRank,
+    rounds: {
+      tracks: (races.data ?? []).map(({ yr, mo, place, artist, track, artist_key, track_key, plays }) => ({ yr, mo, place, artist, track, artist_key, track_key, plays })),
+    },
+    sources: srcTotals.data ?? [],
+    sourceDays: srcDays.data ?? [],
     months: [0, 1, 2].map((i) => ({
       month: m0 + i,
       top: (races.data ?? []).find((r) => r.yr === year && r.mo === m0 + i && r.place === 1) ?? null,

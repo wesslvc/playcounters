@@ -9,6 +9,8 @@ import { Seg, Section, Cover, Stat, Delta, Count, dayLabel } from './ui';
 import { shareCard } from './share';
 import YearReplay from './YearReplay';
 import Stories, { useStoryView, SK, SH, SSub } from './Stories';
+import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower } from './ReplayExtras';
+import { Mark, MARKS } from './Sources';
 
 const KST = 9 * 3600e3;
 const Q_MONTHS = { 1: '1–3월', 2: '4–6월', 3: '7–9월', 4: '10–12월' };
@@ -107,6 +109,10 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
   const aImg = (a) => coverOf(artistCovers, 'artists', a);
   const n = (v) => Number(v).toLocaleString();
   const label = `${data.year} Q${data.q}`;
+  const pstats = platformStats(data.sources, data.sourceDays);
+  const main = pstats.shares[0];
+  const pname = (k) => MARKS.find((x) => x[0] === k)?.[1] ?? k;
+  const rounds = data.months.filter((m) => m.top).map((m) => ({ yr: data.year, mo: m.month }));
   const row = (t, i) => (
     <li key={`${t.artist_key}-${t.track_key}`}>
       <button onClick={() => onSelect(target(t))}>
@@ -134,6 +140,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         <div className="st-fill">
           <p className="st-giant"><Count value={Math.round(s.minutes / 60)} /><small>시간</small></p>
           <SSub>석 달 동안 들은 음악</SSub>
+          {main && <p className="st-meta st-plat"><Mark k={main.k} size={16} /> 주로 {pname(main.k)}에서 · {Math.round(main.share * 100)}%</p>}
         </div>
         <div className="st-stats">
           <div><b>{estimate ? '≈' : ''}{n(s.plays)}</b><span>재생</span></div>
@@ -163,24 +170,28 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         <div className="st-end"><Export tracks={tracks} name={`Replay ${label}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} /></div>
       </>
     ) },
-    a1 && { key: 'artists', bg: aImg(a1), node: (
+    a1 && { key: 'artist', photo: aImg(a1), bg: img(no1), node: (
       <>
-        <SK>Top Artists{topGenre ? ` · ${topGenre}` : ''}</SK>
-        <button className="st-hero-cover round" style={{ width: '52%' }} onClick={() => onSelect(target(a1))}><Cover src={aImg(a1)} size={200} round /></button>
-        <p className="st-title" style={{ textAlign: 'center' }}>{a1.artist}</p>
-        <p className="st-meta" style={{ textAlign: 'center' }}>{n(a1.plays)}회</p>
-        <ol className="st-list st-end">
-          {artists.slice(1, 5).map((a, i) => (
-            <li key={a.artist_key}>
-              <button onClick={() => onSelect(target(a))}>
-                <span className="st-rk">{i + 2}</span>
-                <Cover src={aImg(a)} size={48} round />
-                <span><b>{a.artist}</b></span>
-                <span className="st-v">{n(a.plays)}회</span>
-              </button>
-            </li>
+        <SK>이번 분기의 가수{topGenre ? ` · ${topGenre}` : ''}</SK>
+        <div className="st-end">
+          <button className="st-plain" onClick={() => onSelect(target(a1))}><p className="st-h">{a1.artist}</p></button>
+          <p className="st-meta">{n(a1.plays)}회 · 전체 재생의 {Math.round((Number(a1.plays) / s.plays) * 100)}%</p>
+        </div>
+      </>
+    ) },
+    artists.length > 1 && { key: 'artists', bg: aImg(artists[1]), node: (
+      <>
+        <SK>Top Artists</SK>
+        <SH small>이번 분기 가장 많이 들은 가수</SH>
+        <div className="st-mosaic">
+          {artists.slice(0, 5).map((a, i) => (
+            <button key={a.artist_key} onClick={() => onSelect(target(a))}>
+              {aImg(a) && <img src={aImg(a)} alt="" />}
+              <i>{i + 1}</i>
+              <span><b>{a.artist}</b><em>{n(a.plays)}회</em></span>
+            </button>
           ))}
-        </ol>
+        </div>
       </>
     ) },
     data.albums.length > 0 && { key: 'albums', bg: img(data.albums[0]), node: (
@@ -217,6 +228,26 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
             </li>
           ))}
         </ol>
+      </>
+    ) },
+    rounds.length > 1 && { key: 'tower', dur: 9000, bg: img(no1), node: (
+      <>
+        <SK>그랑프리 · 분기 순위</SK>
+        <SH small>석 달, 세 라운드</SH>
+        <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={img} onSelect={onSelect} /></div>
+      </>
+    ) },
+    pstats.shares.length > 0 && { key: 'platform', node: (
+      <>
+        <SK>주로 쓴 플랫폼</SK>
+        <SH small>{pname(main.k)}에서<br />{Math.round(main.share * 100)}%를 들었어요</SH>
+        <div className="st-fill"><PlatformShare stats={pstats} /></div>
+        {Object.keys(pstats.span).length > 1 && (
+          <div className="st-end">
+            <SSub>{platformLine(pstats)} · 주 플랫폼 {pstats.switches}번 바뀜</SSub>
+            <div style={{ marginTop: 12 }}><PlatformTrail stats={pstats} compact /></div>
+          </div>
+        )}
       </>
     ) },
     { key: 'new', bg: img(data.debuts.top[0]), node: (
@@ -314,7 +345,7 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
   const tracks = useMemo(() => data?.tracks ?? [], [data]);
   const artists = useMemo(() => data?.artists ?? [], [data]);
   const coverRows = useMemo(() => (data
-    ? [...tracks.slice(0, shown), ...data.albums, ...data.months.map((m) => m.top).filter(Boolean), ...data.debuts.top]
+    ? [...tracks.slice(0, shown), ...data.albums, ...data.months.map((m) => m.top).filter(Boolean), ...data.debuts.top, ...(data.rounds?.tracks ?? [])]
     : null), [data, tracks, shown]);
   const topArtists = useMemo(() => (data ? artists.slice(0, 10) : null), [data, artists]);
   const creditRows = useMemo(() => (data ? tracks.slice(0, 100) : null), [data, tracks]);
@@ -498,6 +529,26 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
               </button>
             ))}
           </div>
+
+          {data.rounds?.tracks?.length > 0 && data.months.filter((m) => m.top).length > 1 && (
+            <>
+              <Section title="분기 그랑프리" sub="달마다 한 라운드 · 포인트 순위" />
+              <Tower races={data.rounds.tracks} rounds={data.months.filter((m) => m.top).map((m) => ({ yr: data.year, mo: m.month }))}
+                     mode="tracks" pic={(r) => coverOf(songCovers, 'tracks', r)} onSelect={onSelect} />
+            </>
+          )}
+          {data.sources?.length > 0 && (() => {
+            const ps = platformStats(data.sources, data.sourceDays);
+            return (
+              <>
+                <Section title="플랫폼" sub={platformLine(ps)} />
+                <div className="yr-taste">
+                  <div className="yr-card"><PlatformShare stats={ps} /></div>
+                  {Object.keys(ps.span).length > 1 && <div className="yr-card"><PlatformTrail stats={ps} /></div>}
+                </div>
+              </>
+            );
+          })()}
 
           <Section title="Discoveries" />
           <div className="discover">

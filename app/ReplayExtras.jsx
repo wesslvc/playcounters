@@ -1,0 +1,228 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MARKS, Mark } from './Sources';
+import { Cover, useFlip, shortDay } from './ui';
+import { artistColor } from '@/lib/genre';
+import { pointsForRank } from '@/lib/rank';
+
+const NAME = Object.fromEntries(MARKS.map(([k, name]) => [k, name]));
+// Bars use their own colors: the marks' reds (Apple Music, YouTube) are too
+// close to tell apart side by side, so Apple Music takes its app's violet.
+const COLOR = { spotify: '#1DB954', youtube: '#FF3B30', apple: '#B57CFF' };
+const ORDER = MARKS.map(([k]) => k);
+const n = (v) => Number(v).toLocaleString();
+const DAY = 864e5;
+const dayNum = (d) => Math.round(Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`) / DAY);
+
+/**
+ * Everything about where the listening happened, worked out from each day's
+ * plays by service: the shares, when each service was first and last used,
+ * the days more than one was, and how often the main one changed.
+ */
+export function platformStats(sources, sourceDays) {
+  const total = (sources ?? []).reduce((s, x) => s + Number(x.plays), 0);
+  const shares = ORDER.map((k) => {
+    const row = (sources ?? []).find((x) => x.service === k);
+    return { k, plays: Number(row?.plays ?? 0), minutes: Number(row?.minutes ?? 0), share: total ? Number(row?.plays ?? 0) / total : 0 };
+  }).filter((x) => x.plays > 0).sort((a, b) => b.plays - a.plays);
+
+  const byDay = new Map();
+  for (const r of sourceDays ?? []) {
+    const d = String(r.day).slice(0, 10);
+    const m = byDay.get(d) ?? {};
+    m[r.service] = Number(r.plays);
+    byDay.set(d, m);
+  }
+  const days = [...byDay.keys()].sort();
+  const span = {};
+  for (const d of days) {
+    for (const k of Object.keys(byDay.get(d))) {
+      const s = span[k] ?? { first: d, last: d, days: 0 };
+      s.last = d; s.days += 1;
+      span[k] = s;
+    }
+  }
+  // days on more than one service, and the longest run of them
+  let both = 0; let best = { days: 0, from: null, to: null }; let prev = null; let cur = null;
+  // the day's main service, and how often it changed hands
+  let switches = 0; let lastMain = null; const moves = [];
+  for (const d of days) {
+    const m = byDay.get(d);
+    const ks = Object.keys(m);
+    if (ks.length > 1) {
+      both += 1;
+      if (prev != null && dayNum(d) === prev + 1 && cur) { cur.days += 1; cur.to = d; } else cur = { days: 1, from: d, to: d };
+      if (cur.days > best.days) best = { ...cur };
+      prev = dayNum(d);
+    } else { cur = null; prev = null; }
+    const main = ks.sort((a, b) => m[b] - m[a])[0];
+    if (lastMain && main !== lastMain) { switches += 1; if (moves.length < 40) moves.push({ day: d, from: lastMain, to: main }); }
+    lastMain = main;
+  }
+  // months, for the trail
+  const months = new Map();
+  for (const d of days) {
+    const key = d.slice(0, 7);
+    const m = months.get(key) ?? {};
+    for (const [k, v] of Object.entries(byDay.get(d))) m[k] = (m[k] ?? 0) + v;
+    months.set(key, m);
+  }
+  return { total, shares, span, both, bestBoth: best, switches, moves, months, main: shares[0]?.k ?? null };
+}
+
+/** The shares as one bar, each service with its mark, count and share. */
+export function PlatformShare({ stats }) {
+  if (!stats.shares.length) return null;
+  return (
+    <div className="pf">
+      <div className="pf-bar" aria-hidden="true">
+        {stats.shares.map((x) => <i key={x.k} style={{ width: `${x.share * 100}%`, background: COLOR[x.k] }} />)}
+      </div>
+      <ul className="pf-list">
+        {stats.shares.map((x) => (
+          <li key={x.k}>
+            <Mark k={x.k} size={22} />
+            <span className="pf-nm"><b>{NAME[x.k]}</b><em>{n(x.plays)}회{x.k === 'youtube' ? ' (보정)' : ''} · {n(Math.round(x.minutes / 60))}시간</em></span>
+            <span className="pf-pct">{Math.round(x.share * 100)}<small>%</small></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The trail between services: each month as a bar split by service, then
+ * when each was first and last used, the days on more than one, and how
+ * often the main one changed.
+ */
+export function PlatformTrail({ stats, compact }) {
+  const months = [...stats.months.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!months.length) return null;
+  const max = Math.max(...months.map(([, m]) => Object.values(m).reduce((s, v) => s + v, 0)));
+  const used = ORDER.filter((k) => stats.span[k]);
+  return (
+    <div className="pf-trail">
+      <div className="pf-months" data-interactive>
+        {months.map(([key, m]) => {
+          const tot = Object.values(m).reduce((s, v) => s + v, 0);
+          return (
+            <div key={key} className="pf-mcol" title={`${Number(key.slice(5))}월 · ${ORDER.filter((k) => m[k]).map((k) => `${NAME[k]} ${n(m[k])}`).join(' · ')}`}>
+              <span className="pf-stack" style={{ height: `${(tot / max) * 100}%` }}>
+                {ORDER.filter((k) => m[k]).map((k) => <i key={k} style={{ flexGrow: m[k], background: COLOR[k] }} />)}
+              </span>
+              <em>{Number(key.slice(5))}</em>
+            </div>
+          );
+        })}
+      </div>
+      {!compact && used.length > 0 && (
+        <ul className="pf-spans">
+          {used.map((k) => (
+            <li key={k}>
+              <Mark k={k} size={16} />
+              <span>{shortDay(stats.span[k].first)} – {shortDay(stats.span[k].last)}</span>
+              <em>{stats.span[k].days}일 사용</em>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One line that says how the services were used together. */
+export function platformLine(stats) {
+  const used = ORDER.filter((k) => stats.span[k]);
+  if (used.length < 2) return used.length ? `${NAME[used[0]]} 하나로 들었어요` : '';
+  const parts = [`${stats.both}일은 두 곳 이상에서 들었고`];
+  if (stats.bestBoth.days > 1) parts.push(`최장 ${stats.bestBoth.days}일 연속 같이 썼어요`);
+  return parts.join(', ');
+}
+
+/**
+ * Grand Prix standings as an F1 timing tower: round by round (a month a
+ * round), points from each month's top ten on the F1 scale, rows sliding to
+ * their new places. Plays itself once on show; tap to replay.
+ */
+export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) {
+  const keyOf = (r) => (mode === 'tracks' ? `${r.artist_key}\u0000${r.track_key}` : r.artist_key);
+  const table = useMemo(() => {
+    const pts = new Map();
+    const wins = new Map();
+    const info = new Map();
+    const out = [];
+    let before = null;
+    for (const rd of rounds) {
+      const rows = races.filter((r) => r.mo === rd.mo && (rd.yr == null || r.yr == null || r.yr === rd.yr));
+      for (const r of rows) {
+        const k = keyOf(r);
+        info.set(k, r);
+        pts.set(k, (pts.get(k) ?? 0) + pointsForRank(r.place));
+        if (r.place === 1) wins.set(k, (wins.get(k) ?? 0) + 1);
+      }
+      const order = [...pts.keys()].sort((a, b) => pts.get(b) - pts.get(a) || (wins.get(b) ?? 0) - (wins.get(a) ?? 0));
+      const top = order.slice(0, 10).map((k, i) => ({
+        k, pos: i + 1, pts: pts.get(k), wins: wins.get(k) ?? 0, row: info.get(k),
+        was: before ? (before.indexOf(k) >= 0 ? before.indexOf(k) + 1 : null) : null,
+      }));
+      const winner = rows.find((r) => r.place === 1);
+      out.push({ ...rd, top, winner });
+      before = order;
+    }
+    return out;
+  }, [races, rounds, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [at, setAt] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => { setAt(0); setPlaying(true); }, [table]);
+  useEffect(() => {
+    if (!playing) return undefined;
+    if (at >= table.length - 1) { setPlaying(false); return undefined; }
+    const t = setTimeout(() => setAt((a) => a + 1), at === 0 ? 900 : 1100);
+    return () => clearTimeout(t);
+  }, [at, playing, table.length]);
+  const list = useRef(null);
+  useFlip(list, at);
+  if (!table.length) return null;
+  const rd = table[Math.min(at, table.length - 1)];
+  const lead = rd.top[0]?.pts ?? 0;
+  return (
+    <div className="tower" data-interactive>
+      <div className="tower-head">
+        <span className="tower-round">ROUND {at + 1}<em>/{table.length}</em></span>
+        <span className="tower-gp">{rd.mo}월 그랑프리{label ? ` · ${label}` : ''}</span>
+        <button className="tower-replay" onClick={() => { setAt(0); setPlaying(true); }} aria-label="처음부터 다시">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      </div>
+      {rd.winner && (
+        <p className="tower-win">우승 · {mode === 'tracks' ? rd.winner.track : rd.winner.artist}<em> {n(rd.winner.plays)}회</em></p>
+      )}
+      <ol className="tower-list" ref={list}>
+        {rd.top.map((x) => {
+          const d = x.was == null ? null : x.was - x.pos;
+          return (
+            <li key={x.k} data-k={x.k}>
+              <button onClick={() => onSelect?.({ artist: x.row.artist, track: mode === 'tracks' ? x.row.track : null, artist_key: x.row.artist_key, track_key: mode === 'tracks' ? x.row.track_key : null })}>
+                <span className="tw-pos" data-p={x.pos <= 3 ? x.pos : undefined}>{x.pos}</span>
+                <span className="tw-team" style={{ background: artistColor(x.row.artist) }} />
+                <Cover src={pic(x.row)} size={26} round={mode === 'artists'} />
+                <span className="tw-nm">
+                  <b>{mode === 'tracks' ? x.row.track : x.row.artist}</b>
+                  {mode === 'tracks' && <em>{x.row.artist}</em>}
+                </span>
+                <span className={`tw-d${d > 0 ? ' up' : d < 0 ? ' down' : ''}`}>
+                  {x.was == null && at > 0 ? 'NEW' : d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : ''}
+                </span>
+                <span className="tw-gap">{x.pos === 1 ? `${x.pts}` : `+${lead - x.pts}`}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="tower-foot">포인트 · 1위 25 · 2위 18 · 3위 15 … 10위 1 · 오른쪽 숫자는 선두와의 차이</p>
+    </div>
+  );
+}

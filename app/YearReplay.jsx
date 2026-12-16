@@ -9,6 +9,8 @@ import { Section, Cover, Stat, Count, dayLabel, shortDay } from './ui';
 import { shareCard } from './share';
 import { Export } from './Replay';
 import Stories, { SK, SH, SSub } from './Stories';
+import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower } from './ReplayExtras';
+import { Mark, MARKS } from './Sources';
 
 const KST = 9 * 3600e3;
 const DOW = ['월', '화', '수', '목', '금', '토', '일'];
@@ -328,8 +330,10 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     ...tracks.slice(0, shown), ...data.albums,
     ...data.months.map((m) => m.top).filter(Boolean), ...data.debuts.top,
     ...[data.first, data.last].filter(Boolean),
+    ...(data.rounds?.tracks ?? []),
   ] : null), [data, tracks, shown]);
-  const artistTop = useMemo(() => (data ? artists.slice(0, 10) : null), [data, artists]);
+  const artistTop = useMemo(() => (data ? [...artists.slice(0, 10), ...(data.rounds?.artists ?? [])] : null), [data, artists]);
+  const pstats = useMemo(() => (data ? platformStats(data.sources, data.sourceDays) : null), [data]);
   const songCovers = useCovers('tracks', coverRows);
   const artistCovers = useCovers('artists', artistTop);
   useCredits(useMemo(() => (data ? tracks.slice(0, 100) : null), [data, tracks]));
@@ -364,6 +368,11 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     foot: `${year}년 연말결산 · playcounters`,
   }, `replay-${year}`);
 
+  const rounds = data.months.filter((m) => m.top).map((m) => ({ mo: m.month }));
+  const pname = (k) => MARKS.find((x) => x[0] === k)?.[1] ?? k;
+  const mainShare = pstats.shares[0];
+  const towerPic = (mode) => (r) => (mode === 'tracks' ? coverOf(songCovers, 'tracks', r) : coverOf(artistCovers, 'artists', r));
+
   if (view === 'story') {
     const peak = data.months.reduce((a, b) => (b.minutes > a.minutes ? b : a), data.months[0]);
     const songRow = (t, i) => (
@@ -384,6 +393,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="st-fill">
             <p className="st-giant"><Count value={hours(s.minutes)} /><small>시간</small></p>
             <SSub>하루 평균 {perDay}분{vs != null ? ` · 작년보다 ${Math.abs(vs)}% ${vs >= 0 ? '더' : '덜'}` : ''}</SSub>
+            {mainShare && <p className="st-meta st-plat"><Mark k={mainShare.k} size={16} /> 주로 {pname(mainShare.k)}에서 · {Math.round(mainShare.share * 100)}%</p>}
           </div>
           <div className="st-stats">
             <div><b>{estimate ? '≈' : ''}{n(s.plays)}</b><span>재생</span></div>
@@ -413,23 +423,32 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="st-end"><Export tracks={tracks} name={`Replay ${year}`} description={`${year}년 가장 많이 들은`} /></div>
         </>
       ) },
-      a1 && { key: 'artist', bg: a1Img, node: (
+      a1 && { key: 'artist', photo: a1Img, bg: heroImg, node: (
         <>
           <SK>올해의 가수</SK>
-          <button className="st-hero-cover round" onClick={() => onSelect(target(a1))}><Cover src={a1Img} size={300} round /></button>
-          <p className="st-title">{a1.artist}</p>
-          <p className="st-meta">재생 열 번 중 {Math.max(1, Math.round(a1Share * 10))}번은 이 가수였어요</p>
-          <div className="st-end st-stats">
-            <div><b>{n(a1.plays)}회</b><span>재생</span></div>
-            <div><b>{n(hours(Number(a1.minutes)))}시간</b><span>함께한 시간</span></div>
+          <div className="st-end">
+            <button className="st-plain" onClick={() => onSelect(target(a1))}><p className="st-h">{a1.artist}</p></button>
+            <p className="st-meta">재생 열 번 중 {Math.max(1, Math.round(a1Share * 10))}번은 이 가수였어요</p>
+            <div className="st-stats">
+              <div><b>{n(a1.plays)}회</b><span>재생</span></div>
+              <div><b>{n(hours(Number(a1.minutes)))}시간</b><span>함께한 시간</span></div>
+            </div>
           </div>
         </>
       ) },
       { key: 'artists', bg: coverOf(artistCovers, 'artists', artists[1]) ?? a1Img, node: (
         <>
           <SK>Top Artists</SK>
-          <SH small>들은 시간으로 줄 세우면</SH>
-          <div className="st-chart"><ArtistBars artists={artists.slice(0, 6)} covers={artistCovers} onSelect={onSelect} /></div>
+          <SH small>올해 가장 많이 들은 가수</SH>
+          <div className="st-mosaic">
+            {artists.slice(0, 5).map((a, i) => (
+              <button key={a.artist_key} onClick={() => onSelect(target(a))}>
+                {coverOf(artistCovers, 'artists', a) && <img src={coverOf(artistCovers, 'artists', a)} alt="" />}
+                <i>{i + 1}</i>
+                <span><b>{a.artist}</b><em>{n(hours(Number(a.minutes)))}시간 · {n(a.plays)}회</em></span>
+              </button>
+            ))}
+          </div>
         </>
       ) },
       data.albums.length > 0 && { key: 'albums', bg: coverOf(songCovers, 'tracks', data.albums[0]), node: (
@@ -473,6 +492,20 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
+      rounds.length > 1 && { key: 'tower', dur: 16000, bg: heroImg, node: (
+        <>
+          <SK>그랑프리 시즌 · 곡</SK>
+          <SH small>달마다 한 라운드,<br />순위가 이렇게 바뀌었어요</SH>
+          <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={towerPic('tracks')} onSelect={onSelect} /></div>
+        </>
+      ) },
+      rounds.length > 1 && data.rounds.artists.length > 0 && { key: 'tower-a', dur: 16000, bg: a1Img, node: (
+        <>
+          <SK>그랑프리 시즌 · 가수</SK>
+          <SH small>가수 순위표</SH>
+          <div className="st-end"><Tower races={data.rounds.artists} rounds={rounds} mode="artists" pic={towerPic('artists')} onSelect={onSelect} /></div>
+        </>
+      ) },
       data.runs.length > 0 && { key: 'bump', node: (
         <>
           <SK>Top 5 가수의 한 해</SK>
@@ -491,6 +524,22 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         <>
           <SK>언제 듣나</SK>
           <div className="st-fill"><Clock clock={data.clock} /></div>
+        </>
+      ) },
+      pstats.shares.length > 0 && { key: 'platform', node: (
+        <>
+          <SK>주로 쓴 플랫폼</SK>
+          <SH small>{pname(mainShare.k)}에서<br />{Math.round(mainShare.share * 100)}%를 들었어요</SH>
+          <div className="st-fill"><PlatformShare stats={pstats} /></div>
+          <p className="st-note">YouTube는 Recap 기준 보정치 · Apple Music은 ListenBrainz로 들어온 기록</p>
+        </>
+      ) },
+      Object.keys(pstats.span).length > 1 && { key: 'trail', node: (
+        <>
+          <SK>플랫폼을 오간 흔적</SK>
+          <SH small>주 플랫폼이<br />{pstats.switches}번 바뀌었어요</SH>
+          <SSub>{platformLine(pstats)}</SSub>
+          <div className="st-end"><PlatformTrail stats={pstats} /></div>
         </>
       ) },
       { key: 'taste', node: (
@@ -685,6 +734,31 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
 
       <Section title="언제 듣나" sub="시간대와 요일" />
       <Clock clock={data.clock} />
+
+      {rounds.length > 1 && (
+        <>
+          <Section title="그랑프리 시즌" sub="달마다 한 라운드 · 포인트 순위가 바뀌는 모습" />
+          <div className="yr-towers">
+            <Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={towerPic('tracks')} onSelect={onSelect} label="곡" />
+            {data.rounds.artists.length > 0 && <Tower races={data.rounds.artists} rounds={rounds} mode="artists" pic={towerPic('artists')} onSelect={onSelect} label="가수" />}
+          </div>
+        </>
+      )}
+
+      {pstats.shares.length > 0 && (
+        <>
+          <Section title="플랫폼" sub={platformLine(pstats)} />
+          <div className="yr-taste">
+            <div className="yr-card"><PlatformShare stats={pstats} /></div>
+            {Object.keys(pstats.span).length > 1 && (
+              <div className="yr-card">
+                <p className="yr-k">달마다 · 주 플랫폼이 {pstats.switches}번 바뀜</p>
+                <div style={{ marginTop: 12 }}><PlatformTrail stats={pstats} /></div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       <Section title="취향" sub={taste} />
       <div className="yr-taste">

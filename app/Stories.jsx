@@ -85,6 +85,8 @@ const level = (audio) => (audio._gain ? audio._gain.gain.value : audio.volume);
 
 const VOL = 0.85;
 const XFADE = 1400;
+// no song runs on longer than this: the next one comes in
+const MAX_PLAY = 15;
 const warmed = new Map();
 /** Start downloading a preview so switching to it is instant. */
 function warm(url) {
@@ -109,8 +111,8 @@ function useStorySound(slides, fill, at, open) {
   }, []);
   // The cards come in runs, each led by a card naming its song: that song
   // plays while you're in its run, and crossfades into the next run's song
-  // when you get there. A run that outlasts its song moves on to one of the
-  // `fill` songs. Holding or flicking cards never cuts the music; going back
+  // when you get there. No song runs past MAX_PLAY seconds: a long run moves
+  // on to one of the `fill` songs. Holding or flicking cards never cuts the music; going back
   // picks a song up where it was left, and a song that has played out is
   // not started again.
   const slidesRef = useRef(slides);
@@ -142,7 +144,9 @@ function useStorySound(slides, fill, at, open) {
         // near the end of a song, the next one comes in over it
         const near = () => {
           if (d !== decks.current[live.current] || switching.current) return;
-          if (d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4) {
+          const h0 = heard.current.get(current.current);
+          const long = h0 && d.currentTime - (h0.from ?? 0) > MAX_PLAY;
+          if (long || (d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4)) {
             const h = heard.current.get(current.current);
             if (h) h.done = true;
             playNext.current();
@@ -184,6 +188,7 @@ function useStorySound(slides, fill, at, open) {
       live.current = live.current === 0 ? 1 : 0;
       current.current = k;
       const h = heard.current.get(k) ?? { pos: 0, done: false };
+      h.from = h.pos;
       heard.current.set(k, h);
       next.src = p.url;
       setLevel(next, 0);
@@ -197,7 +202,7 @@ function useStorySound(slides, fill, at, open) {
       then?.(true);
     });
   };
-  const fresh = (k) => { const h = heard.current.get(k); return !h || (!h.done && h.pos < 22); };
+  const fresh = (k) => { const h = heard.current.get(k); return !h || !h.done; };
   const playNext = useRef(() => {});
   playNext.current = (tries = 0) => {
     if (!onRef.current || tries > 5) return;

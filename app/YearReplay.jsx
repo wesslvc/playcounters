@@ -459,7 +459,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     // rest of the top songs fill in when a run outlasts its song
     const keyed = new Map(tracks.map((t) => [`${t.artist_key}\u0000${t.track_key}`, t]));
     const byKey = (r) => (r ? keyed.get(`${r.artist_key}\u0000${r.track_key}`) ?? (r.track ? r : null) : null);
-    const { pick, pickOr } = songPicker(tracks, { seed: year, to: 30 });
+    const { pick, pickOr, pickExact } = songPicker(tracks, { seed: year, to: 30 });
     const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
     const onAlbum = (al) => (al ? tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album) : []);
     const music = {};
@@ -472,9 +472,16 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     music.months = pickOr(peak?.top && byKey(peak.top), [...data.months].sort((x, y) => y.minutes - x.minutes).map((m) => m.top && byKey(m.top))); // months, twelve
     music.days = pickOr(steady, tracks.slice(0, 30).sort((x, y) => y.days - x.days)); // days, clock, platforms, taste
     music.new = pickOr(data.debuts.top.slice(0, 3));
-    music.feats = pickOr(feats.filter((f) => f.h.track).map((f) => byKey(f.h) ?? f.h)); // records
     music.outro = pickOr(tracks.slice(2, 5), tracks.slice(5, 10));
     const fill = tracks.slice(0, 40).map(S);
+    // records set this year, one card each: the record, its number, and where it
+    // stands in the all-time table
+    const recCards = [];
+    for (const f of feats) {
+      const c = recCards.find((x) => x.def.key === f.def.key);
+      if (c) c.mine.push(f); else recCards.push({ def: f.def, group: f.group, mine: [f] });
+    }
+    const recs = recCards.slice(0, 8).map((c) => ({ ...c, song: pickExact(...c.mine.map((f) => (f.h.track ? byKey(f.h) ?? f.h : byArtist(f.h).slice(0, 3)))) }));
     // the card that leads a run shows the song it plays when the card itself isn't about it
     const songPick = (m, label, extra) => {
       const t = m && tracks.find((x) => x.artist === m.artist && x.track === m.track);
@@ -720,33 +727,49 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </ol>
         </>
       ) },
-      feats.length > 0 && { key: 'feats', song: music.feats, bg: feats[0].h.track ? coverOf(songCovers, 'tracks', feats[0].h) : coverOf(artistCovers, 'artists', feats[0].h), node: (
-        <>
-          <SK>{year} · 기록실</SK>
-          <SH small>올해 새로 쓴 대기록 {feats.length}개</SH>
-          <SSub>통산 기록표 Top 3에 올해 이름을 올린 것들</SSub>
-          <ol className="st-feats">
-            {feats.slice(0, 6).map((f) => {
-              const v = formatValue(f.def, f.h.value);
-              const at = String(f.h.reached_at ?? f.h.to ?? f.h.from ?? '').slice(0, 10);
-              return (
-                <li key={`${f.def.key}-${f.rank}`}>
-                  <button onClick={() => onSelect(target(f.h))}>
-                    <Cover src={f.h.track ? coverOf(songCovers, 'tracks', f.h) : coverOf(artistCovers, 'artists', f.h)} size={44} round={!f.h.track} />
-                    <span className="ft-what">
-                      <i>{f.def.title}{f.def.tag ? ` · ${f.def.tag}` : ''}</i>
-                      <b>{f.h.track ?? f.h.artist}</b>
-                      <em>{f.h.track ? `${f.h.artist} · ` : ''}{at ? shortDay(at) : ''}</em>
-                    </span>
-                    <span className="ft-v"><strong>{v.v}<small>{v.unit}</small></strong><em data-r={f.rank}>통산 {f.rank}위</em></span>
+      ...recs.map((c, ci) => {
+        const top = c.mine[0];
+        const v = formatValue(c.def, top.h.value);
+        const num = Number(String(v.v).replace(/,/g, ''));
+        const at = String(top.h.reached_at ?? top.h.to ?? top.h.from ?? '').slice(0, 10);
+        const isArtist = !top.h.track;
+        const pic = isArtist ? coverOf(artistCovers, 'artists', top.h) : coverOf(songCovers, 'tracks', top.h);
+        const table = (book?.[c.def.key] ?? []).slice(0, 3);
+        const mineAt = new Set(c.mine.map((f) => f.rank));
+        return {
+          key: `rec-${c.def.key}`, dur: 4600, song: c.song, bg: pic, photo: isArtist ? pic : undefined, node: (
+            <>
+              <SK>기록 갱신 · {ci + 1}/{recs.length}</SK>
+              <SH small>{c.def.title}{c.def.tag && <span className="st-pill">{c.def.tag}</span>}</SH>
+              <SSub>{c.def.note}</SSub>
+              <div className={isArtist ? 'st-fill st-fill-end' : 'st-fill'}>
+                {!isArtist && (
+                  <button className="st-hero-cover rec-cover" style={{ width: '46%', margin: '6px 0 12px' }} onClick={() => onSelect(target(top.h))}>
+                    <Cover src={pic} size={200} />
                   </button>
-                </li>
-              );
-            })}
-          </ol>
-          {feats.length > 6 && <p className="st-note">외 {feats.length - 6}개 · Awards 탭에서 전부</p>}
-        </>
-      ) },
+                )}
+                <p className="rec-value">{Number.isInteger(num) && /^[\d,]+$/.test(v.v) ? <Count value={num} duration={1100} /> : v.v}<small>{v.unit}</small></p>
+                <p className="rec-who"><b>{top.h.track ?? top.h.artist}</b>{top.h.track ? ` · ${top.h.artist}` : ''}{at ? ` · ${shortDay(at)}` : ''}</p>
+              </div>
+              {table.length > 1 && (
+                <ol className="rec-table">
+                  {table.map((h, i) => {
+                    const hv = formatValue(c.def, h.value);
+                    return (
+                      <li key={i} className={mineAt.has(i + 1) ? 'now' : ''} style={{ animationDelay: `${600 + i * 180}ms` }}>
+                        <span className="rk">{i + 1}</span>
+                        <span className="nm">{h.track ?? h.artist}</span>
+                        <span className="vl">{hv.v}{hv.unit}</span>
+                        {mineAt.has(i + 1) && <em>올해</em>}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </>
+          ),
+        };
+      }),
       { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), node: (
         <>
           <SK>올해의 기록</SK>

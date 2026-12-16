@@ -2133,7 +2133,7 @@ alter table track_features enable row level security;
 -- ---------- plays by service ----------
 -- Each listed artist's (and their songs') counted plays split by where they
 -- were heard: Spotify (live + import), Apple Music (ListenBrainz or
--- Last.fm), YouTube.
+-- Last.fm), YouTube (calibrated).
 create or replace function item_sources(
   p_user uuid,
   p_from timestamptz,
@@ -2149,7 +2149,8 @@ as $$
          case when p_mode = 'artists' then null else p.track_key end as track_key,
          count(*) filter (where p.source in ('live', 'import'))::int        as spotify,
          count(*) filter (where p.source in ('listenbrainz', 'lastfm'))::int as apple,
-         count(*) filter (where p.source = 'youtube')::int                  as youtube
+         -- YouTube as calibrated against Recap (est_plays is 1 until then)
+         coalesce(round(sum(p.est_plays) filter (where p.source = 'youtube')), 0)::int as youtube
   from plays p
   where p.user_id = p_user
     and p.played_at >= p_from and p.played_at < p_to

@@ -780,51 +780,52 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           ),
         };
       }),
-      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: music.records, node: (
+      data.months.some((m) => m.first) && { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: music.records, node: (
         <>
-          <SK>올해의 기록</SK>
-          <div className="st-stats" style={{ marginTop: 18, borderTop: 0, paddingTop: 0 }}>
-            {s.busiest && <div><b>{n(s.busiest.plays)}회</b><span>가장 많이 들은 날 · {shortDay(s.busiest.day)}</span></div>}
-            <div><b>{s.streak.days}일</b><span>최장 연속{s.streak.from ? ` · ${shortDay(s.streak.from)}–${shortDay(s.streak.to)}` : ''}</span></div>
-            <div><b>{perDay}분</b><span>하루 평균</span></div>
-            {s.prev && <div><b>{vs >= 0 ? '+' : ''}{vs}%</b><span>작년 대비</span></div>}
-            <div><b>{peak.month}월</b><span>가장 많이 들은 달 · {n(hours(peak.minutes))}시간</span></div>
-            <div><b>{Math.max(0, s.span - s.days)}일</b><span>안 들은 날</span></div>
-            {grid.length > 0 && <div><b>{Math.round(lateShare * 100)}%</b><span>새벽 0–5시 재생</span></div>}
-            {grid.length > 0 && <div><b>{Math.round(weekendShare * 100)}%</b><span>주말 재생</span></div>}
-          </div>
-          <div className="st-end">
-            <div className="st-row-cards">
-              {[['올해 첫 곡', data.first], ['올해 마지막 곡', data.last]].filter(([, p]) => p).map(([k, p]) => (
-                <ol key={k} className="st-list lg plain" style={{ marginTop: 0 }}>
-                  <li>
-                    <button onClick={() => onSelect(target(p))}>
-                      <Cover src={coverOf(songCovers, 'tracks', p)} size={60} />
-                      <span><em>{k} · {shortDay(local(p.played_at))}</em><b>{p.track}</b><em>{p.artist}</em></span>
-                    </button>
-                  </li>
-                </ol>
-              ))}
-            </div>
-          </div>
+          <SK>시작과 끝</SK>
+          <SH small>매달 처음 들은 곡, 마지막 곡</SH>
+          <ol className="st-edges">
+            {data.months.filter((m) => m.first).map((m) => (
+              <li key={m.month}>
+                <i>{m.month}월</i>
+                {[m.first, m.last].map((p, j) => (
+                  <button key={j} onClick={() => p && onSelect(target(p))} disabled={!p}>
+                    <Cover src={p ? coverOf(songCovers, 'tracks', p) : null} size={34} />
+                    <span><b>{p?.track ?? '—'}</b><em>{p?.artist ?? ''}</em></span>
+                  </button>
+                ))}
+              </li>
+            ))}
+          </ol>
         </>
       ) },
       { key: 'outro', bg: heroImg, node: (
-        <>
-          <SK>{year} Replay</SK>
-          <SH>{no1 ? <>{no1.track}의 해</> : `${year}년`}</SH>
-          <ol className="st-list">{tracks.slice(0, 5).map(songRow)}</ol>
-          <div className="st-end">
-            <div className="st-stats">
-              <div><b>{n(hours(s.minutes))}시간</b><span>들은 시간</span></div>
-              <div><b>{a1?.artist ?? '—'}</b><span>올해의 가수</span></div>
+        <div className="st-wrap">
+          <div className="sw-hero">
+            {a1Img ? <span className="sw-photo" style={{ backgroundImage: `url(${hiRes(a1Img)})` }} /> : <Cover src={heroImg} size={240} />}
+          </div>
+          <div className="sw-cols">
+            <div>
+              <em>최애 가수</em>
+              <ol>{artists.slice(0, 5).map((a, i) => <li key={a.artist_key}><span>{i + 1}</span>{a.artist}</li>)}</ol>
             </div>
+            <div>
+              <em>최애 곡</em>
+              <ol>{tracks.slice(0, 5).map((t, i) => <li key={`${t.artist_key}-${t.track_key}`}><span>{i + 1}</span>{t.track}</li>)}</ol>
+            </div>
+          </div>
+          <div className="sw-cols">
+            <div><em>총 청취 시간(분)</em><b>{n(s.minutes)}</b></div>
+            <div><em>최애 장르</em><b>{genreList[0]?.label ?? '—'}</b></div>
+          </div>
+          <div className="sw-foot">
+            <span>{year} Replay · playcounters</span>
             <button className="share-btn st-share" onClick={share}>
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              이미지로 공유
+              공유
             </button>
           </div>
-        </>
+        </div>
       ) },
     ].filter(Boolean);
     // what each card shows, for the music to match: a song keeps playing while
@@ -848,8 +849,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       clock: L((data.clock?.tops ?? []).slice().sort((x, y) => (Number(x.hour) === peakHour ? -1 : Number(y.hour) === peakHour ? 1 : y.plays - x.plays)).map(byKey)),
       taste: L(tops(artists.slice(0, 10))),
       new: L(data.debuts.top.map((t) => byKey(t) ?? t)),
-      records: L([data.first, data.last].map(byKey)),
-      outro: L(tracks.slice(2, 5), tracks.slice(0, 2)),
+      records: L(data.months.flatMap((m) => [m.first, m.last]).map((p) => p && (byKey(p) ?? p))),
+      outro: L(tracks.slice(0, 5)),
     };
     // in an order where one card's songs carry into the next: the top song,
     // the race with number two, the months, the season, the artists, the

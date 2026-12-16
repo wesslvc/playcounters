@@ -36,9 +36,9 @@ export async function GET(req) {
   const top = (mode, limit) => db.rpc('top_items', {
     ...base, ...win, p_mode: mode, p_limit: limit, p_days: false, p_estimate: estimate,
   });
-  const edge = (asc) => {
+  const edge = (asc, a = from, b = to) => {
     let q = db.from('plays').select('played_at, artist, track, artist_key, track_key')
-      .eq('user_id', userId).gte('played_at', iso(from)).lt('played_at', iso(to))
+      .eq('user_id', userId).gte('played_at', iso(a)).lt('played_at', iso(b))
       .or('ms_played.gte.30000,source.eq.youtube');
     if (src === 'youtube') q = q.eq('source', 'youtube');
     if (src === 'spotify') q = q.neq('source', 'youtube');
@@ -63,6 +63,13 @@ export async function GET(req) {
     db.rpc('source_totals', { p_user: userId, ...win }),
     rpcAll('source_daily', { p_user: userId, ...win, p_tz: TZ }, 1500),
   ]);
+  // each month's first and last song (Korean time), the year at a glance
+  const monthStart = (m) => Date.UTC(year, m, 1) - KST;
+  const reach = Math.min(to, Date.now());
+  const edges = await Promise.all(Array.from({ length: 12 }, (_, m) => (monthStart(m) >= reach
+    ? Promise.resolve([null, null])
+    : Promise.all([edge(true, monthStart(m), monthStart(m + 1)), edge(false, monthStart(m), monthStart(m + 1))])
+      .then(([f, l]) => [f.data?.[0] ?? null, l.data?.[0] ?? null]))));
   const failed = [tracks, artists, daily].find((r) => r.error);
   if (failed) return NextResponse.json({ error: failed.error.message }, { status: 500 });
 
@@ -80,6 +87,7 @@ export async function GET(req) {
     m.minutes = Math.round(m.minutes);
     m.top = (trackRaces.data ?? []).find((r) => r.mo === m.month && r.place === 1) ?? null;
     m.artist = (artistRaces.data ?? []).find((r) => r.mo === m.month && r.place === 1) ?? null;
+    [m.first, m.last] = edges[m.month - 1];
   }
 
   // the five biggest artists' places in each month's race (null: outside the ten)

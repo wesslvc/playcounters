@@ -14,6 +14,8 @@ import Stories, { SK, SH, SSub } from './Stories';
 import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower, MiniBars, CoverStrip, Chase } from './ReplayExtras';
 import { Mark, MARKS } from './Sources';
 import { pointsForRank } from '@/lib/rank';
+import { AWARD_GROUPS, gpRecords, formatValue } from '@/lib/awards';
+import { loadCareer, loadRecords } from './data';
 
 const KST = 9 * 3600e3;
 const DOW = ['월', '화', '수', '목', '금', '토', '일'];
@@ -314,6 +316,30 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [shown, setShown] = useState(10);
+  const [book, setBook] = useState(null);
+
+  // the all-time record book, to find the records set this year
+  useEffect(() => {
+    let live = true;
+    setBook(null);
+    Promise.all([loadRecords(source, estimate).catch(() => null), loadCareer(source, estimate).catch(() => null)])
+      .then(([r, c]) => live && setBook({ ...(r?.records ?? {}), ...(c ? gpRecords(c) : {}) }));
+    return () => { live = false; };
+  }, [source, estimate, version]);
+  const feats = useMemo(() => {
+    if (!book) return [];
+    const lo = `${year}-01-01`; const hi = `${year + 1}-01-01`;
+    const out = [];
+    AWARD_GROUPS.forEach((g, gi) => g.items.forEach((def) => {
+      const list = book[def.key];
+      if (!Array.isArray(list) || def.roster || def.split) return;
+      list.forEach((h, rank) => {
+        const at = String(h.reached_at ?? h.to ?? h.from ?? '');
+        if (at >= lo && at < hi) out.push({ def, group: g, h, rank: rank + 1, order: gi });
+      });
+    }));
+    return out.sort((a, b) => a.rank - b.rank || a.order - b.order);
+  }, [book, year]);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -331,11 +357,12 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
   const artists = useMemo(() => data?.artists ?? [], [data]);
   const coverRows = useMemo(() => (data ? [
     ...tracks.slice(0, Math.max(shown, 30)), ...data.albums,
+    ...feats.filter((f) => f.h.track).map((f) => f.h),
     ...data.months.map((m) => m.top).filter(Boolean), ...data.debuts.top,
     ...[data.first, data.last].filter(Boolean),
     ...(data.rounds?.tracks ?? []),
-  ] : null), [data, tracks, shown]);
-  const artistTop = useMemo(() => (data ? [...artists.slice(0, 10), ...new Map((data.rounds?.tracks ?? []).map((r) => [r.artist_key, { artist: r.artist, artist_key: r.artist_key }])).values()] : null), [data, artists]);
+  ] : null), [data, tracks, shown, feats]);
+  const artistTop = useMemo(() => (data ? [...artists.slice(0, 10), ...new Map([...(data.rounds?.tracks ?? []), ...feats.filter((f) => !f.h.track).map((f) => f.h)].map((r) => [r.artist_key, { artist: r.artist, artist_key: r.artist_key }])).values()] : null), [data, artists, feats]);
   const pstats = useMemo(() => (data ? platformStats(data.sources, data.sourceDays) : null), [data]);
   const songCovers = useCovers('tracks', coverRows);
   const artistCovers = useCovers('artists', artistTop);
@@ -429,39 +456,6 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         : `한 번도 뒤집히지 않았어요 · 끝내 ${n(Number(no1.plays) - Number(no2.plays))}회 차이`)
       : null;
 
-    // awards, the kind a season would hand out
-    const byKey = new Map(tracks.map((t) => [kOf(t), t]));
-    const monthWins = new Map();
-    for (const m of data.months) if (m.top) monthWins.set(kOf(m.top), (monthWins.get(kOf(m.top)) ?? 0) + 1);
-    const reign = [...monthWins.entries()].sort((x, y) => y[1] - x[1])[0];
-    const binge = tracks.filter((t) => Number(t.plays) >= 20 && Number(t.days) > 0)
-      .reduce((b, t) => (t.plays / t.days > (b ? b.plays / b.days : 0) ? t : b), null);
-    const climb = (() => {
-      const first = new Map(); let best = null;
-      for (const r of [...rt].sort((x, y) => x.mo - y.mo)) {
-        const k = kOf(r);
-        if (!first.has(k)) { first.set(k, r); continue; }
-        const gain = first.get(k).place - r.place;
-        if (r.place <= 3 && gain > 0 && (!best || gain > best.gain)) best = { r, from: first.get(k).place, to: r.place, gain };
-      }
-      return best;
-    })();
-    const perArtist = new Map();
-    for (const t of tracks) { const v = perArtist.get(t.artist_key) ?? { a: t, n: 0, top: t }; v.n += 1; perArtist.set(t.artist_key, v); }
-    const prolific = [...perArtist.values()].sort((x, y) => y.n - x.n)[0];
-    const onePick = artists.filter((a) => Number(a.plays) >= 50).map((a) => {
-      const top = tracks.find((t) => t.artist_key === a.artist_key);
-      return top ? { a, top, share: top.plays / a.plays } : null;
-    }).filter(Boolean).sort((x, y) => y.share - x.share)[0];
-    const awards = [
-      steady && { k: '꾸준상', row: steady, mode: 'tracks', v: `${steady.days}일`, sub: '가장 여러 날 들은 노래' },
-      binge && { k: '몰입상', row: binge, mode: 'tracks', v: `하루 ${(binge.plays / binge.days).toFixed(1)}회`, sub: '들은 날마다 몰아서' },
-      reign && reign[1] > 1 && byKey.get(reign[0]) && { k: '장기집권상', row: byKey.get(reign[0]), mode: 'tracks', v: `월간 1위 ${reign[1]}번`, sub: '가장 많은 달 1위' },
-      climb && { k: '역주행상', row: climb.r, mode: 'tracks', v: `${climb.from}위 → ${climb.to}위`, sub: `${climb.r.mo}월에 치고 올라옴` },
-      data.debuts.top[0] && { k: '신인상', row: data.debuts.top[0], mode: 'tracks', v: `${n(data.debuts.top[0].plays)}회`, sub: '올해 처음 들은 곡 중 1위' },
-      prolific && prolific.n > 2 && { k: '다작상', row: prolific.a, mode: 'artists', v: `Top 100에 ${prolific.n}곡`, sub: '가장 많은 곡을 올린 가수' },
-      onePick && { k: '원픽상', row: onePick.a, mode: 'artists', v: `${Math.round(onePick.share * 100)}%가 한 곡`, sub: onePick.top.track },
-    ].filter(Boolean).slice(0, 6);
     const songRow = (t, i) => (
       <li key={`${t.artist_key}-${t.track_key}`}>
         <button onClick={() => onSelect(target(t))}>
@@ -694,22 +688,31 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </ol>
         </>
       ) },
-      awards.length > 1 && { key: 'awards', song: S(awards.find((x) => x.mode === 'tracks')?.row), node: (
+      feats.length > 0 && { key: 'feats', song: feats[0].h.track ? S(feats[0].h) : A(feats[0].h), bg: feats[0].h.track ? coverOf(songCovers, 'tracks', feats[0].h) : coverOf(artistCovers, 'artists', feats[0].h), node: (
         <>
-          <SK>{year} 어워즈</SK>
-          <SH small>올해의 수상작</SH>
-          <div className="st-awards">
-            {awards.map((w) => (
-              <button key={w.k} className="st-award" onClick={() => onSelect(w.mode === 'tracks' ? target(w.row) : { artist: w.row.artist, track: null, artist_key: w.row.artist_key, track_key: null })}>
-                <i>{w.k}</i>
-                <span className="row">
-                  <Cover src={w.mode === 'tracks' ? coverOf(songCovers, 'tracks', w.row) : coverOf(artistCovers, 'artists', w.row)} size={40} round={w.mode === 'artists'} />
-                  <span><b>{w.mode === 'tracks' ? w.row.track : w.row.artist}</b><em>{w.mode === 'tracks' ? w.row.artist : w.sub}</em></span>
-                </span>
-                <strong>{w.v}</strong>
-              </button>
-            ))}
-          </div>
+          <SK>{year} · 기록실</SK>
+          <SH small>올해 새로 쓴 대기록 {feats.length}개</SH>
+          <SSub>통산 기록표 Top 3에 올해 이름을 올린 것들</SSub>
+          <ol className="st-feats">
+            {feats.slice(0, 6).map((f) => {
+              const v = formatValue(f.def, f.h.value);
+              const at = String(f.h.reached_at ?? f.h.to ?? f.h.from ?? '').slice(0, 10);
+              return (
+                <li key={`${f.def.key}-${f.rank}`}>
+                  <button onClick={() => onSelect(target(f.h))}>
+                    <Cover src={f.h.track ? coverOf(songCovers, 'tracks', f.h) : coverOf(artistCovers, 'artists', f.h)} size={44} round={!f.h.track} />
+                    <span className="ft-what">
+                      <i>{f.def.title}{f.def.tag ? ` · ${f.def.tag}` : ''}</i>
+                      <b>{f.h.track ?? f.h.artist}</b>
+                      <em>{f.h.track ? `${f.h.artist} · ` : ''}{at ? shortDay(at) : ''}</em>
+                    </span>
+                    <span className="ft-v"><strong>{v.v}<small>{v.unit}</small></strong><em data-r={f.rank}>통산 {f.rank}위</em></span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          {feats.length > 6 && <p className="st-note">외 {feats.length - 6}개 · Awards 탭에서 전부</p>}
         </>
       ) },
       { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: S(data.first), node: (

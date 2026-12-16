@@ -1892,12 +1892,16 @@ form.panel .btn + .btn { margin-left:8px }
 .chase-p.b em { color:#3DD68C }
 .chase + .chase { margin-top:18px }
 
-/* awards: a grid of trophies */
-.st-awards { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px }
-.st-award { display:flex; flex-direction:column; gap:6px; padding:10px; border:0; border-radius:12px; background:rgba(255,255,255,.09); color:#fff; text-align:left; cursor:pointer; min-width:0 }
-.st-award > i { font-style:normal; font-size:11px; font-weight:800; letter-spacing:.02em; opacity:.7 }
-.st-award .row { display:flex; align-items:center; gap:8px; min-width:0 }
-.st-award .row span { min-width:0; line-height:1.2 }
-.st-award b { display:block; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.st-award em { display:block; font-style:normal; font-size:10.5px; opacity:.6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.st-award strong { font-size:15px; font-weight:850; letter-spacing:-.01em }
+/* records set this year */
+.st-feats { list-style:none; padding:0; margin:16px 0 0; display:flex; flex-direction:column; gap:6px }
+.st-feats button { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:10px; align-items:center; width:100%; padding:8px 10px 8px 8px;
+  border:0; border-radius:12px; background:rgba(255,255,255,.08); color:#fff; text-align:left; cursor:pointer }
+.ft-what { min-width:0; line-height:1.2 }
+.ft-what i { display:block; font-style:normal; font-size:10.5px; font-weight:750; opacity:.6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ft-what b { display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px }
+.ft-what em { display:block; font-style:normal; font-size:10.5px; opacity:.55; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ft-v { text-align:right; line-height:1.15 }
+.ft-v strong { display:block; font-size:17px; font-weight:850; letter-spacing:-.01em }
+.ft-v strong small { font-size:10.5px; font-weight:700; opacity:.7; margin-left:1px }
+.ft-v em { display:inline-block; font-style:normal; font-size:10px; font-weight:800; margin-top:3px; padding:1px 6px; border-radius:4px; background:rgba(255,255,255,.14) }
+.ft-v em[data-r="1"] { background:#fff; color:#0d0d0f }

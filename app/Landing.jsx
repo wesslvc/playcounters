@@ -13,8 +13,8 @@ export default function Landing({ failed }) {
           <p className="err">{failed === 'denied' ? '연결이 취소됐습니다.' : failed === 'lastfm-off' ? 'Last.fm 연결이 아직 준비되지 않았어요.' : '로그인에 실패했습니다. 다시 시도해 주세요.'}</p>
         )}
         <a className="btn" href="/api/auth/login">Spotify로 시작하기</a>
-        <a className="btn ghost landing-alt" href="/api/auth/lastfm/login">Last.fm으로 시작하기</a>
-        <p className="landing-note">Apple Music처럼 Spotify가 아닌 곳에서 듣는다면, 재생 기록을 Last.fm에 남겨 두고(스크로블) Last.fm으로 시작하세요.</p>
+        <a className="btn ghost landing-alt" href="/listenbrainz">Apple Music으로 시작하기</a>
+        <p className="landing-note">Apple Music은 재생 기록을 ListenBrainz(무료)에 남겨 두고 그걸 읽어 옵니다.</p>
         <dl className="landing-list">
           <div><dt>차트</dt><dd>전체부터 하루까지, 원하는 기간의 순위</dd></div>
           <div><dt>챔피언십</dt><dd>매달 TOP 10에 F1 포인트, 시즌과 통산 스탠딩</dd></div>

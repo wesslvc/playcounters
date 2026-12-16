@@ -86,6 +86,11 @@ create table if not exists users (
 -- Last.fm listeners (Apple Music and the like): their scrobbles are read back
 -- by user name. Such a user has spotify_id 'lastfm:<name>' and no refresh token.
 alter table users add column if not exists lastfm_user text unique;
+-- ListenBrainz (Apple Music through a scrobbler app): linked to a Spotify user,
+-- or a user of its own with spotify_id 'listenbrainz:<name>'. Its own cursor,
+-- so the Spotify cursor is never moved by it.
+alter table users add column if not exists listenbrainz_user text unique;
+alter table users add column if not exists listenbrainz_cursor timestamptz;
 
 -- ---------- plays ----------
 create table if not exists plays (
@@ -95,7 +100,7 @@ create table if not exists plays (
   artist     text not null,
   album      text,
   ms_played  integer not null default 0,
-  source     text not null default 'live',   -- 'live' | 'import' | 'youtube' | 'lastfm'
+  source     text not null default 'live',   -- 'live' | 'import' | 'youtube' | 'lastfm' | 'listenbrainz'
   primary key (user_id, played_at)
 );
 

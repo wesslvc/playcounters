@@ -36,7 +36,7 @@ export async function GET(req) {
       let collected = null;
       try {
         // the gathering playlist is a Spotify playlist: Last.fm listeners have none
-        if (!user.lastfm_user) collected = (await collectNew(user.id))?.added ?? null;
+        if (!user.lastfm_user && !user.spotify_id?.startsWith('listenbrainz:')) collected = (await collectNew(user.id))?.added ?? null;
       } catch (e) {
         console.error('collect failed for', user.spotify_id, e.message);
       }

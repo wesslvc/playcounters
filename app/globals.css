@@ -1511,3 +1511,5 @@ input[type=file] { font:inherit; font-size:13.5px; width:100%; margin-bottom:6px
 /* the group's name and "plays · artist" share a line when there's room and wrap onto two when there isn't */
 .ro-nm small:has(.ro-gtag) { display:flex; flex-wrap:wrap; align-items:center; gap:2px 0; white-space:normal }
 .ro-nm small .ro-who { min-width:0; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.lb-token { font:inherit; font-size:14px; width:100%; padding:11px 14px; border:1px solid var(--hair); border-radius:12px; background:var(--bg); color:var(--ink); margin-bottom:12px }
+form.panel .btn + .btn { margin-left:8px }

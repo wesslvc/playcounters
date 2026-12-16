@@ -420,6 +420,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     const kOf = (r) => `${r.artist_key}\u0000${r.track_key}`;
     const sumBy = (rows, key) => { const m = new Map(); for (const r of rows) { const k = key(r); const v = m.get(k) ?? { r, pts: 0 }; v.pts += pointsForRank(r.place); m.set(k, v); } return [...m.values()].sort((x, y) => y.pts - x.pts)[0]?.r ?? null; };
     const champ = sumBy(rt, kOf);
+    // the season standings by points, for the music under the tower
+    const standings = (rows, key) => { const m = new Map(); for (const r of rows) { const k = key(r); const v = m.get(k) ?? { r, pts: 0 }; v.pts += pointsForRank(r.place); m.set(k, v); } return [...m.values()].sort((x, y) => y.pts - x.pts).map((v) => v.r); };
     const champA = sumBy(rt, (r) => r.artist_key);
     const steady = tracks.slice(0, 50).reduce((b, t) => (Number(t.days) > Number(b?.days ?? -1) ? t : b), null);
     const peakHour = (() => { const h = Array(24).fill(0); for (const [, hr, v] of grid) h[hr] += Number(v); return h.indexOf(Math.max(...h)); })();
@@ -474,6 +476,9 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     music.new = pickOr(data.debuts.top.slice(0, 3));
     music.outro = pickOr(tracks.slice(2, 5), tracks.slice(5, 10));
     const fill = tracks.slice(0, 40).map(S);
+    // the tower plays its podium: after the champion, the runners-up
+    const gpSongs = standings(rt, kOf).slice(0, 6).map(byKey).filter(Boolean).map(S);
+    const gpTeams = standings(rt, (r) => r.artist_key).slice(0, 4).flatMap((r) => byArtist(r).slice(0, 2)).map(S);
     // records set this year, one card each: the record, its number, and where it
     // stands in the all-time table
     const recCards = [];
@@ -621,14 +626,14 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      rounds.length > 1 && { key: 'tower', dur: towerDur(rounds.length), bg: heroImg, song: music.tower, node: (
+      rounds.length > 1 && { key: 'tower', dur: towerDur(rounds.length), bg: heroImg, song: music.tower, songs: gpSongs, node: (
         <>
           <SK>그랑프리 시즌 · 곡</SK>
           <SH small>달마다 한 라운드,<br />순위가 이렇게 바뀌었어요</SH>
           <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={towerPic('tracks')} onSelect={onSelect} /></div>
         </>
       ) },
-      rounds.length > 1 && data.rounds.tracks.length > 0 && { key: 'tower-a', dur: towerDur(rounds.length), bg: a1Img, song: music['tower-a'], node: (
+      rounds.length > 1 && data.rounds.tracks.length > 0 && { key: 'tower-a', dur: towerDur(rounds.length), bg: a1Img, song: music['tower-a'], songs: gpTeams, node: (
         <>
           <SK>그랑프리 시즌 · 컨스트럭터</SK>
           <SH small>곡들이 딴 포인트로<br />가수끼리 겨뤘어요</SH>

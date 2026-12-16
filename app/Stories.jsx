@@ -4,8 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { hiRes } from '@/lib/hires';
 
-// a card with nothing moving stays about two seconds, longer the more there is to read
-const readTime = (chars) => Math.min(4000, Math.max(2000, 1400 + chars * 10));
+// a card with nothing moving stays three seconds, a little longer with more to read
+const readTime = (chars) => Math.min(3500, Math.max(3000, 2600 + chars * 6));
 
 // lets a card restart its own clock (the Grand Prix tower, replayed)
 const StoryClock = createContext(null);
@@ -27,7 +27,8 @@ export const useStoryClock = () => useContext(StoryClock);
  * next run's. `fill`: more songs for when a run outlasts its own. Sound can be
  * turned off; the choice is kept.
  *
- * slides: [{ key, bg?, photo?, chapter?, dur?, song?, node }], fill?: [song]. `photo` fills the card
+ * slides: [{ key, bg?, photo?, chapter?, dur?, song?, songs?, node }], fill?: [song].
+ * `songs`: what a run plays after its own song, before the fill. `photo` fills the card
  * sharp (an artist's picture, say); `bg` is blurred behind. With chapters, the bars at the
  * top count the cards of the current chapter, and the chapters are listed
  * above the card to jump between.
@@ -122,7 +123,8 @@ function useStorySound(slides, fill, at, open) {
   const heard = useRef(new Map()); // song key -> { pos, done }
   const current = useRef(null); // key of the song playing
   const switching = useRef(false);
-  const runSong = (k0) => { for (let k = k0; k >= 0; k -= 1) if (slidesRef.current[k]?.song) return slidesRef.current[k].song; return null; };
+  const runLead = (k0) => { for (let k = k0; k >= 0; k -= 1) if (slidesRef.current[k]?.song) return slidesRef.current[k]; return null; };
+  const runSong = (k0) => runLead(k0)?.song ?? null;
   const atRef = useRef(at);
   atRef.current = at;
   const runKey = songKey(runSong(at));
@@ -210,7 +212,9 @@ function useStorySound(slides, fill, at, open) {
     const reserved = new Set(slidesRef.current.filter((x) => x?.song).map((x) => songKey(x.song)));
     const pick = own && songKey(own) !== current.current && fresh(songKey(own))
       ? own
-      : (fillRef.current ?? []).find((f) => f && !reserved.has(songKey(f)) && !heard.current.has(songKey(f)))
+      // the run's own follow-ups (`songs` on its first card), then the fill
+      : (runLead(atRef.current)?.songs ?? []).find((f) => f && !reserved.has(songKey(f)) && !heard.current.has(songKey(f)))
+        ?? (fillRef.current ?? []).find((f) => f && !reserved.has(songKey(f)) && !heard.current.has(songKey(f)))
         // no fill left: bring in the next run's song a little early
         ?? slidesRef.current.slice(atRef.current + 1).map((x) => x?.song).find((x) => x && !heard.current.has(songKey(x)));
     if (!pick) return;

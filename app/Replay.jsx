@@ -135,9 +135,29 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
     foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
   }, `replay-${data.year}-q${data.q}`);
   const S = (t) => (t ? { artist: t.artist, track: t.track } : null);
-  const A = (a) => (a ? { artist: a.artist, artist_key: a.artist_key } : null);
+  // a different song on each card that has one, picked from what it shows
+  const used = new Set();
+  const pick = (...cands) => {
+    for (const c of cands.flat()) {
+      if (!c?.track) continue;
+      const k = `${c.artist_key}\u0000${c.track_key}`;
+      if (!used.has(k)) { used.add(k); return S(c); }
+    }
+    return undefined;
+  };
+  const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
+  const music = {
+    intro: pick(no1),
+    songs: pick(tracks.slice(1, 5)),
+    artist: pick(byArtist(a1).slice(0, 6)),
+    artists: pick(artists.slice(1, 6).map((a) => byArtist(a)[0])),
+    albums: pick(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))),
+    months: pick([...data.months].reverse().map((m) => m.top)),
+    tower: pick(tracks.slice(5, 15)),
+    new: pick(data.debuts.top),
+  };
   const slides = [
-    { key: 'intro', bg: img(no1), dur: 6000, song: S(no1), node: (
+    { key: 'intro', bg: img(no1), dur: 6000, song: music.intro, node: (
       <>
         <SK>Replay · {data.year}년 {Q_MONTHS[data.q]}{data.live ? ' · 진행 중' : ''}</SK>
         <SH>{data.year} Q{data.q}</SH>
@@ -156,7 +176,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    no1 && { key: 'song', bg: img(no1), song: S(no1), node: (
+    no1 && { key: 'song', bg: img(no1), node: (
       <>
         <SK>이번 분기의 노래</SK>
         <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={img(no1)} size={300} /></button>
@@ -170,7 +190,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    { key: 'songs', bg: img(tracks[1]) ?? img(no1), song: S(tracks[1]), node: (
+    { key: 'songs', bg: img(tracks[1]) ?? img(no1), song: music.songs, node: (
       <>
         <SK>Top Songs</SK>
         <SH small>이번 분기 가장 많이 들은 노래</SH>
@@ -178,7 +198,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         <div className="st-end"><Export tracks={tracks} name={`Replay ${label}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} /></div>
       </>
     ) },
-    a1 && { key: 'artist', photo: aImg(a1), bg: img(no1), song: A(a1), node: (
+    a1 && { key: 'artist', photo: aImg(a1), bg: img(no1), song: music.artist, node: (
       <>
         <SK>이번 분기의 가수{topGenre ? ` · ${topGenre}` : ''}</SK>
         <div className="st-end">
@@ -187,7 +207,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    artists.length > 1 && { key: 'artists', bg: aImg(artists[1]), song: A(artists[1]), node: (
+    artists.length > 1 && { key: 'artists', bg: aImg(artists[1]), song: music.artists, node: (
       <>
         <SK>Top Artists</SK>
         <SH small>이번 분기 가장 많이 들은 가수</SH>
@@ -202,7 +222,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </div>
       </>
     ) },
-    data.albums.length > 0 && { key: 'albums', bg: img(data.albums[0]), song: data.albums[0] && { artist: data.albums[0].artist, artist_key: data.albums[0].artist_key, album: data.albums[0].album }, node: (
+    data.albums.length > 0 && { key: 'albums', bg: img(data.albums[0]), song: music.albums, node: (
       <>
         <SK>Top Albums</SK>
         <SH small>앨범으로 보면</SH>
@@ -220,7 +240,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </ol>
       </>
     ) },
-    { key: 'months', bg: img(data.months.find((m) => m.top)?.top), song: S([...data.months].reverse().find((m) => m.top)?.top), node: (
+    { key: 'months', bg: img(data.months.find((m) => m.top)?.top), song: music.months, node: (
       <>
         <SK>Month by Month</SK>
         <SH small>달마다 1위</SH>
@@ -238,7 +258,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         </ol>
       </>
     ) },
-    rounds.length > 1 && { key: 'tower', dur: 9000, bg: img(no1), song: S(no1), node: (
+    rounds.length > 1 && { key: 'tower', dur: 9000, bg: img(no1), song: music.tower, node: (
       <>
         <SK>그랑프리 · 분기 순위</SK>
         <SH small>석 달, 세 라운드</SH>
@@ -258,7 +278,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, estim
         )}
       </>
     ) },
-    { key: 'new', bg: img(data.debuts.top[0]), song: S(data.debuts.top[0]), node: (
+    { key: 'new', bg: img(data.debuts.top[0]), song: music.new, node: (
       <>
         <SK>Discoveries</SK>
         <SH small>처음 들은 곡 {n(data.debuts.total)}개<br />처음 만난 가수 {n(data.debuts.artists)}명</SH>

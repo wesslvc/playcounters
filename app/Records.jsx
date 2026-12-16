@@ -309,7 +309,15 @@ function AwardStories({ records, covers, onSelect, onClose }) {
   };
 
   // a holder's song: the song itself, or my most played by that artist
-  const songOf = (h) => (h ? (h.track ? { artist: h.artist, track: h.track } : { artist: h.artist, artist_key: h.artist_key }) : null);
+  // ...each song once per story; a record already scored keeps the music going
+  const heardSongs = new Set();
+  const songOf = (h) => {
+    if (!h) return undefined;
+    const k = h.track ? `${h.artist_key}\u0000${h.track_key}` : `a\u0000${h.artist_key}`;
+    if (heardSongs.has(k)) return undefined;
+    heardSongs.add(k);
+    return h.track ? { artist: h.artist, track: h.track } : { artist: h.artist, artist_key: h.artist_key };
+  };
   const slides = [{
     key: 'me', chapter: '요약', dur: 6000, node: (
       <>

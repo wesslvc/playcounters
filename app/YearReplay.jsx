@@ -414,17 +414,14 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     const peak = data.months.reduce((a, b) => (b.minutes > a.minutes ? b : a), data.months[0]);
     // what each card plays: the song itself, or my most played by an artist / on an album
     const S = (t) => (t ? { artist: t.artist, track: t.track } : null);
-    const A = (a) => (a ? { artist: a.artist, artist_key: a.artist_key } : null);
     const rt = data.rounds?.tracks ?? [];
     const ra = data.rounds?.artists ?? [];
     const kOf = (r) => `${r.artist_key}\u0000${r.track_key}`;
     const sumBy = (rows, key) => { const m = new Map(); for (const r of rows) { const k = key(r); const v = m.get(k) ?? { r, pts: 0 }; v.pts += pointsForRank(r.place); m.set(k, v); } return [...m.values()].sort((x, y) => y.pts - x.pts)[0]?.r ?? null; };
     const champ = sumBy(rt, kOf);
     const champA = sumBy(rt, (r) => r.artist_key);
-    const lastTop = [...data.months].reverse().find((m) => m.top)?.top;
     const steady = tracks.slice(0, 50).reduce((b, t) => (Number(t.days) > Number(b?.days ?? -1) ? t : b), null);
     const peakHour = (() => { const h = Array(24).fill(0); for (const [, hr, v] of grid) h[hr] += Number(v); return h.indexOf(Math.max(...h)); })();
-    const hourSong = (data.clock?.tops ?? []).find((x) => Number(x.hour ?? x.hr) === peakHour);
 
     // the chase: number two after number one, month by month
     const monthly = (rows, match) => data.months.map((m) => Number(rows.find((r) => r.mo === m.month && match(r))?.plays ?? 0));
@@ -456,6 +453,39 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         : `한 번도 뒤집히지 않았어요 · 끝내 ${n(Number(no1.plays) - Number(no2.plays))}회 차이`)
       : null;
 
+    // music: each card plays a song not heard earlier in the story, picked from
+    // what the card is about; chart cards leave the last one playing
+    const keyed = new Map(tracks.map((t) => [`${t.artist_key}\u0000${t.track_key}`, t]));
+    const byKey = (r) => (r ? keyed.get(`${r.artist_key}\u0000${r.track_key}`) ?? (r.track ? r : null) : null);
+    const used = new Set();
+    const tkey = (t) => `${t.artist_key ?? t.artist}\u0000${t.track_key ?? t.track}`;
+    const pick = (...cands) => {
+      for (const c of cands.flat()) {
+        if (!c?.track) continue;
+        if (!used.has(tkey(c))) { used.add(tkey(c)); return S(c); }
+      }
+      return undefined;
+    };
+    const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
+    const onAlbum = (al) => (al ? tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album) : []);
+    const music = {};
+    // the songs a card is about go first, then the cards that pick among many
+    music.intro = pick(no1);
+    music.chase = pick(no2);
+    music.new = pick(data.debuts.top);
+    music.records = pick(data.first && byKey(data.first), data.last && byKey(data.last));
+    music.days = pick(steady);
+    music.tower = pick(champ && byKey(champ), rt.filter((r) => r.place === 1).map(byKey));
+    music.feats = pick(feats.filter((f) => f.h.track).map((f) => byKey(f.h) ?? f.h));
+    music.artist = pick(byArtist(a1).slice(0, 6));
+    music['tower-a'] = pick(champA && byArtist(champA));
+    music.songs = pick(tracks.slice(2, 6));
+    music.artists = pick(artists.slice(1, 6).map((a) => byArtist(a)[0]));
+    music.albums = pick(data.albums.slice(0, 5).flatMap(onAlbum));
+    music.twelve = pick([...data.months].reverse().map((m) => m.top && byKey(m.top)));
+    music.clock = pick((data.clock?.tops ?? []).slice().sort((x, y) => (Number(x.hour) === peakHour ? -1 : Number(y.hour) === peakHour ? 1 : y.plays - x.plays)).map(byKey));
+    music.days ??= pick(tracks.slice(10, 30).sort((x, y) => y.days - x.days));
+    music.records ??= pick(tracks.slice(5, 40));
     const songRow = (t, i) => (
       <li key={`${t.artist_key}-${t.track_key}`}>
         <button onClick={() => onSelect(target(t))}>
@@ -467,7 +497,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       </li>
     );
     const slides = [
-      { key: 'intro', bg: heroImg, dur: 6000, song: S(no1), node: (
+      { key: 'intro', bg: heroImg, dur: 6000, song: music.intro, node: (
         <>
           <SK>{year} Replay{data.live ? ' · 진행 중' : ''}</SK>
           <SH>올해 음악을<br />이만큼 들었어요</SH>
@@ -486,7 +516,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      no1 && { key: 'song', bg: heroImg, song: S(no1), node: (
+      no1 && { key: 'song', bg: heroImg, node: (
         <>
           <SK>올해의 노래</SK>
           <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={heroImg} size={300} /></button>
@@ -506,7 +536,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'songs', bg: coverOf(songCovers, 'tracks', tracks[1]) ?? heroImg, song: S(tracks[1]), node: (
+      { key: 'songs', bg: coverOf(songCovers, 'tracks', tracks[1]) ?? heroImg, song: music.songs, node: (
         <>
           <SK>Top Songs</SK>
           <SH small>올해 가장 많이 들은 노래</SH>
@@ -514,7 +544,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="st-end"><Export tracks={tracks} name={`Replay ${year}`} description={`${year}년 가장 많이 들은`} /></div>
         </>
       ) },
-      a1 && { key: 'artist', photo: a1Img, bg: heroImg, song: A(a1), node: (
+      a1 && { key: 'artist', photo: a1Img, bg: heroImg, song: music.artist, node: (
         <>
           <SK>올해의 가수</SK>
           <div className="st-end">
@@ -527,7 +557,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'artists', bg: coverOf(artistCovers, 'artists', artists[1]) ?? a1Img, song: A(artists[1]), node: (
+      { key: 'artists', bg: coverOf(artistCovers, 'artists', artists[1]) ?? a1Img, song: music.artists, node: (
         <>
           <SK>Top Artists</SK>
           <SH small>올해 가장 많이 들은 가수</SH>
@@ -542,7 +572,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      data.albums.length > 0 && { key: 'albums', bg: coverOf(songCovers, 'tracks', data.albums[0]), song: data.albums[0] && { artist: data.albums[0].artist, artist_key: data.albums[0].artist_key, album: data.albums[0].album }, node: (
+      data.albums.length > 0 && { key: 'albums', bg: coverOf(songCovers, 'tracks', data.albums[0]), song: music.albums, node: (
         <>
           <SK>Top Albums</SK>
           <SH small>앨범으로 보면</SH>
@@ -560,7 +590,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </ol>
         </>
       ) },
-      { key: 'months', song: S(peak.top), node: (
+      { key: 'months', node: (
         <>
           <SK>한 해의 흐름</SK>
           <SH small>{peak.month}월이<br />제일 뜨거웠어요</SH>
@@ -568,7 +598,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="st-fill"><MonthBars months={data.months} live={data.live} /></div>
         </>
       ) },
-      { key: 'twelve', bg: coverOf(songCovers, 'tracks', data.months.find((m) => m.top)?.top), song: S(lastTop), node: (
+      { key: 'twelve', bg: coverOf(songCovers, 'tracks', data.months.find((m) => m.top)?.top), song: music.twelve, node: (
         <>
           <SK>열두 달의 1위</SK>
           <SH small>매달의 그랑프리 우승곡</SH>
@@ -583,28 +613,28 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      rounds.length > 1 && { key: 'tower', dur: 21000, bg: heroImg, song: S(champ), node: (
+      rounds.length > 1 && { key: 'tower', dur: 21000, bg: heroImg, song: music.tower, node: (
         <>
           <SK>그랑프리 시즌 · 곡</SK>
           <SH small>달마다 한 라운드,<br />순위가 이렇게 바뀌었어요</SH>
           <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={towerPic('tracks')} onSelect={onSelect} /></div>
         </>
       ) },
-      rounds.length > 1 && data.rounds.tracks.length > 0 && { key: 'tower-a', dur: 21000, bg: a1Img, song: A(champA), node: (
+      rounds.length > 1 && data.rounds.tracks.length > 0 && { key: 'tower-a', dur: 21000, bg: a1Img, song: music['tower-a'], node: (
         <>
           <SK>그랑프리 시즌 · 컨스트럭터</SK>
           <SH small>곡들이 딴 포인트로<br />가수끼리 겨뤘어요</SH>
           <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="artists" pic={towerPic('artists')} onSelect={onSelect} /></div>
         </>
       ) },
-      data.runs.length > 0 && { key: 'bump', song: A(artists[2]), node: (
+      data.runs.length > 0 && { key: 'bump', node: (
         <>
           <SK>Top 5 가수의 한 해</SK>
           <SH small>달마다 순위가<br />이렇게 움직였어요</SH>
           <div className="st-fill"><Bump runs={data.runs} months={data.months} live={data.live} onSelect={onSelect} narrow /></div>
         </>
       ) },
-      chaseSongs && { key: 'chase', bg: coverOf(songCovers, 'tracks', no2), song: S(no2), node: (
+      chaseSongs && { key: 'chase', bg: coverOf(songCovers, 'tracks', no2), song: music.chase, node: (
         <>
           <SK>추격전</SK>
           <SH small>1위를 쫓은<br />2위의 한 해</SH>
@@ -616,14 +646,14 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'days', song: S(steady), node: (
+      { key: 'days', song: music.days, node: (
         <>
           <SK>365일</SK>
           <SH small>{s.days}일 들었고<br />{s.streak.days}일 연속이 최고</SH>
           <div className="st-fill st-chart"><Heatmap year={year} days={data.days} vertical /></div>
         </>
       ) },
-      { key: 'clock', song: S(hourSong), node: (
+      { key: 'clock', song: music.clock, node: (
         <>
           <SK>언제 듣나</SK>
           <div className="st-fill"><Clock clock={data.clock} /></div>
@@ -650,7 +680,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="st-end"><PlatformTrail stats={pstats} /></div>
         </>
       ) },
-      { key: 'taste', song: A(artists[3]), node: (
+      { key: 'taste', node: (
         <>
           <SK>취향</SK>
           <SH small>{taste}</SH>
@@ -669,7 +699,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           {genreList.length > 0 && <div className="st-end"><Genres rows={genreList.slice(0, 5)} /></div>}
         </>
       ) },
-      { key: 'new', bg: coverOf(songCovers, 'tracks', data.debuts.top[0]), song: S(data.debuts.top[0]), node: (
+      { key: 'new', bg: coverOf(songCovers, 'tracks', data.debuts.top[0]), song: music.new, node: (
         <>
           <SK>새로 만난 것들</SK>
           <SH small>처음 들은 곡 {n(data.debuts.total)}개<br />처음 만난 가수 {n(data.debuts.artists)}명</SH>
@@ -688,7 +718,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </ol>
         </>
       ) },
-      feats.length > 0 && { key: 'feats', song: feats[0].h.track ? S(feats[0].h) : A(feats[0].h), bg: feats[0].h.track ? coverOf(songCovers, 'tracks', feats[0].h) : coverOf(artistCovers, 'artists', feats[0].h), node: (
+      feats.length > 0 && { key: 'feats', song: music.feats, bg: feats[0].h.track ? coverOf(songCovers, 'tracks', feats[0].h) : coverOf(artistCovers, 'artists', feats[0].h), node: (
         <>
           <SK>{year} · 기록실</SK>
           <SH small>올해 새로 쓴 대기록 {feats.length}개</SH>
@@ -715,7 +745,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           {feats.length > 6 && <p className="st-note">외 {feats.length - 6}개 · Awards 탭에서 전부</p>}
         </>
       ) },
-      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: S(data.first), node: (
+      { key: 'records', bg: coverOf(songCovers, 'tracks', data.first), song: music.records, node: (
         <>
           <SK>올해의 기록</SK>
           <div className="st-stats" style={{ marginTop: 18, borderTop: 0, paddingTop: 0 }}>

@@ -309,13 +309,8 @@ function AwardStories({ records, covers, onSelect, onClose }) {
   };
 
   // a holder's song: the song itself, or my most played by that artist
-  // ...each song once per story; a record already scored keeps the music going
-  const heardSongs = new Set();
   const songOf = (h) => {
     if (!h) return undefined;
-    const k = h.track ? `${h.artist_key}\u0000${h.track_key}` : `a\u0000${h.artist_key}`;
-    if (heardSongs.has(k)) return undefined;
-    heardSongs.add(k);
     return h.track ? { artist: h.artist, track: h.track } : { artist: h.artist, artist_key: h.artist_key };
   };
   const slides = [{
@@ -378,12 +373,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
       });
     }
   }
-  // one song leads each chapter; it plays on through the chapter's cards
-  const led = new Set();
-  for (const sl of slides) {
-    if (!sl.song) continue;
-    if (led.has(sl.chapter)) sl.song = undefined; else led.add(sl.chapter);
-  }
+  slides[0].keep = true;
   return <Stories slides={slides} label="Awards" onClose={onClose} />;
 }
 

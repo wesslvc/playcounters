@@ -2,6 +2,7 @@
 
 import { hiRes } from '@/lib/hires';
 import { songPicker } from '@/lib/storyMusic';
+import { pointsForRank } from '@/lib/rank';
 
 import { useEffect, useMemo, useState } from 'react';
 import { artistLine, useCredits } from './useCredits';
@@ -137,16 +138,19 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
   }, `replay-${data.year}-q${data.q}`);
   // every song once, no artist more than twice; the top song only on its own card
   const moodOf = (t) => genres?.[t.artist]?.family ?? null;
-  const { pick, pickOr } = songPicker(tracks, { seed: data.year * 10 + data.q, to: 30, moodOf });
+  const { pickExact } = songPicker(tracks, { seed: data.year * 10 + data.q, to: 30, moodOf });
   const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
   const music = {};
-  music.intro = pick(no1); // the top song, its card and the top list
-  music.artist = pickOr(byArtist(a1).slice(0, 8));
-  music.new = pickOr(data.debuts.top);
-  music.albums = pickOr(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album)));
-  music.months = pickOr([...data.months].reverse().map((m) => m.top));
-  music.tower = pickOr(tracks.slice(5, 15));
-  music.outro = pickOr(tracks.slice(2, 5), tracks.slice(5, 10));
+  // each lead is a song the card itself shows
+  music.intro = pickExact(no1); // the top song, its card and the top list
+  music.artist = pickExact(byArtist(a1).slice(0, 8));
+  music.new = pickExact(data.debuts.top.slice(0, 3));
+  music.albums = pickExact(data.albums.slice(0, 1).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album)));
+  music.months = pickExact([...data.months].reverse().map((m) => m.top));
+  // the season standings by points, for the tower
+  const rt = data.rounds?.tracks ?? [];
+  const standing = (() => { const m = new Map(); for (const r of rt) { const k = `${r.artist_key}\u0000${r.track_key}`; const v = m.get(k) ?? { r, pts: 0 }; v.pts += pointsForRank(r.place); m.set(k, v); } return [...m.values()].sort((x, y) => y.pts - x.pts).map((v) => tracks.find((t) => t.artist_key === v.r.artist_key && t.track_key === v.r.track_key) ?? v.r); })();
+  music.tower = pickExact(standing.slice(0, 3));
   const slides = [
     { key: 'intro', bg: img(no1), song: music.intro, node: (
       <>
@@ -288,7 +292,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
         </ol>
       </>
     ) },
-    { key: 'outro', bg: img(no1), song: music.outro, node: (
+    { key: 'outro', bg: img(no1), node: (
       <>
         <SK>Replay · {label}</SK>
         <SH small>{no1 ? `${no1.track}의 석 달` : label}</SH>
@@ -302,7 +306,26 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
       </>
     ) },
   ].filter(Boolean);
-  return <Stories slides={slides} fill={tracks.slice(0, 30).map((t) => ({ artist: t.artist, track: t.track, mood: moodOf(t) }))} label={`Replay ${label}`} head={head} onClose={onClose} />;
+  // what each card shows, for the music to match: a song keeps playing while
+  // the cards still show it
+  const L = (...xs) => xs.flat().filter((x) => x?.track).map((t) => ({ artist: t.artist, track: t.track }));
+  const shows = {
+    intro: L(no1, tracks.slice(1, 5)),
+    song: L(no1),
+    songs: L(tracks.slice(0, 5)),
+    artist: L(byArtist(a1).slice(0, 8)),
+    artists: L(artists.slice(0, 6).flatMap((a) => byArtist(a).slice(0, 1))),
+    albums: L(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))),
+    months: L([...data.months].reverse().map((m) => m.top)),
+    tower: L(standing.slice(0, 10)),
+    new: L(data.debuts.top),
+    outro: L(tracks.slice(0, 5)),
+  };
+  for (const sl of slides) {
+    if (shows[sl.key]) sl.songs = shows[sl.key];
+    else sl.keep = true;
+  }
+  return <Stories slides={slides} label={`Replay ${label}`} head={head} onClose={onClose} />;
 }
 
 /**

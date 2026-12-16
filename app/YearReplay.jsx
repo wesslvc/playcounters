@@ -457,29 +457,24 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         : `한 번도 뒤집히지 않았어요 · 끝내 ${n(Number(no1.plays) - Number(no2.plays))}회 차이`)
       : null;
 
-    // music: a song leads each run of cards that belong together — mostly
-    // the songs played most, each once, no artist more than twice — and the
-    // rest of the top songs fill in when a run outlasts its song
+    // music: each card's lead song — the one it's about, each once, no artist
+    // more than twice; the songs each card shows are listed below (`shows`)
     const keyed = new Map(tracks.map((t) => [`${t.artist_key}\u0000${t.track_key}`, t]));
     const byKey = (r) => (r ? keyed.get(`${r.artist_key}\u0000${r.track_key}`) ?? (r.track ? r : null) : null);
     const { pick, pickOr, pickExact } = songPicker(tracks, { seed: year, to: 30, moodOf });
     const byArtist = (a) => (a ? tracks.filter((t) => t.artist_key === a.artist_key) : []);
     const onAlbum = (al) => (al ? tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album) : []);
     const music = {};
-    music.intro = pick(no1); // the song of the year, its card and the top list
-    music.chase = pick(no2);
-    music.tower = pickOr(champ && byKey(champ), rt.filter((r) => r.place === 1).map(byKey));
-    music.artist = pickOr(byArtist(a1).slice(0, 8)); // the artist and the artist list
-    music['tower-a'] = pickOr(champA && byArtist(champA), artists.slice(1, 6).flatMap((a) => byArtist(a).slice(0, 2))); // constructors, the bump chart
-    music.albums = pickOr(data.albums.slice(0, 3).flatMap(onAlbum));
-    music.months = pickOr(peak?.top && byKey(peak.top), [...data.months].sort((x, y) => y.minutes - x.minutes).map((m) => m.top && byKey(m.top))); // months, twelve
-    music.days = pickOr(steady, tracks.slice(0, 30).sort((x, y) => y.days - x.days)); // days, clock, platforms, taste
-    music.new = pickOr(data.debuts.top.slice(0, 3));
-    music.outro = pickOr(tracks.slice(2, 5), tracks.slice(5, 10));
-    const fill = tracks.slice(0, 40).map(S);
-    // the tower plays its podium: after the champion, the runners-up
-    const gpSongs = standings(rt, kOf).slice(0, 6).map(byKey).filter(Boolean).map(S);
-    const gpTeams = standings(rt, (r) => r.artist_key).slice(0, 4).flatMap((r) => byArtist(r).slice(0, 2)).map(S);
+    // each lead is a song the card itself shows: never one from off screen
+    music.intro = pickExact(no1); // the song of the year, its card and the top list
+    music.chase = pickExact(no2);
+    music.tower = pickExact(champ && byKey(champ), standings(rt, kOf).slice(0, 3).map(byKey));
+    music.artist = pickExact(byArtist(a1).slice(0, 8));
+    music['tower-a'] = pickExact(champA && byArtist(champA).slice(0, 4), standings(rt, (r) => r.artist_key).slice(1, 3).flatMap((r) => byArtist(r).slice(0, 2)));
+    music.months = pickExact(peak?.top && byKey(peak.top));
+    music.days = pickExact(steady, tracks.slice(0, 30).sort((x, y) => y.days - x.days).slice(0, 5));
+    music.new = pickExact(data.debuts.top.slice(0, 3).map((t) => byKey(t) ?? t));
+    music.albums = pickExact(data.albums.slice(0, 1).flatMap(onAlbum));
     // records set this year, one card each: the record, its number, and where it
     // stands in the all-time table
     const recCards = [];
@@ -627,14 +622,14 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      rounds.length > 1 && { key: 'tower', dur: towerDur(rounds.length), bg: heroImg, song: music.tower, songs: gpSongs, node: (
+      rounds.length > 1 && { key: 'tower', dur: towerDur(rounds.length), bg: heroImg, song: music.tower, node: (
         <>
           <SK>그랑프리 시즌 · 곡</SK>
           <SH small>달마다 한 라운드,<br />순위가 이렇게 바뀌었어요</SH>
           <div className="st-end"><Tower races={data.rounds.tracks} rounds={rounds} mode="tracks" pic={towerPic('tracks')} onSelect={onSelect} /></div>
         </>
       ) },
-      rounds.length > 1 && data.rounds.tracks.length > 0 && { key: 'tower-a', dur: towerDur(rounds.length), bg: a1Img, song: music['tower-a'], songs: gpTeams, node: (
+      rounds.length > 1 && data.rounds.tracks.length > 0 && { key: 'tower-a', dur: towerDur(rounds.length), bg: a1Img, song: music['tower-a'], node: (
         <>
           <SK>그랑프리 시즌 · 컨스트럭터</SK>
           <SH small>곡들이 딴 포인트로<br />가수끼리 겨뤘어요</SH>
@@ -805,7 +800,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           </div>
         </>
       ) },
-      { key: 'outro', bg: heroImg, song: music.outro, node: (
+      { key: 'outro', bg: heroImg, node: (
         <>
           <SK>{year} Replay</SK>
           <SH>{no1 ? <>{no1.track}의 해</> : `${year}년`}</SH>
@@ -823,7 +818,38 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         </>
       ) },
     ].filter(Boolean);
-    return <Stories slides={slides} fill={fill} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
+    // what each card shows, for the music to match: a song keeps playing while
+    // the cards still show it
+    const L = (...xs) => xs.flat().filter((x) => x?.track).map(S);
+    const tops = (as, k = 1) => as.flatMap((a) => byArtist(a).slice(0, k));
+    const shows = {
+      intro: L(no1, tracks.slice(1, 5)),
+      song: L(no1),
+      songs: L(tracks.slice(0, 5)),
+      artist: L(byArtist(a1).slice(0, 8)),
+      artists: L(tops(artists.slice(0, 10))),
+      albums: L(data.albums.slice(0, 5).flatMap(onAlbum)),
+      months: L(peak?.top && byKey(peak.top), [...data.months].sort((x, y) => y.minutes - x.minutes).map((m) => m.top && byKey(m.top))),
+      twelve: L([...data.months].reverse().map((m) => m.top && byKey(m.top))),
+      tower: L(standings(rt, kOf).slice(0, 10).map(byKey)),
+      'tower-a': L(tops(standings(rt, (r) => r.artist_key).slice(0, 6), 2)),
+      bump: L(tops(data.runs, 2)),
+      chase: L(no2, no1),
+      days: L(steady, tracks.slice(0, 30).sort((x, y) => y.days - x.days)),
+      clock: L((data.clock?.tops ?? []).slice().sort((x, y) => (Number(x.hour) === peakHour ? -1 : Number(y.hour) === peakHour ? 1 : y.plays - x.plays)).map(byKey)),
+      taste: L(tops(artists.slice(0, 10))),
+      new: L(data.debuts.top.map((t) => byKey(t) ?? t)),
+      records: L([data.first, data.last].map(byKey)),
+      outro: L(tracks.slice(0, 5)),
+    };
+    for (const sl of slides) {
+      if (sl.key.startsWith('rec-')) {
+        const c = recs.find((x) => `rec-${x.def.key}` === sl.key);
+        sl.songs = L(c.mine.map((f) => (f.h.track ? byKey(f.h) ?? f.h : byArtist(f.h).slice(0, 3))));
+      } else if (shows[sl.key]) sl.songs = shows[sl.key];
+      else sl.keep = true; // platforms, the trail: nothing to match
+    }
+    return <Stories slides={slides} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
   }
 
   return (

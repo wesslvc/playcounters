@@ -382,13 +382,16 @@ export default function Stories({ slides, label, head, onClose }) {
   const sound = useStorySound(slides, at, Boolean(slides.length));
   // the card going out eases away under the one coming in, instead of vanishing
   const [leaving, setLeaving] = useState(null);
+  const [after, setAfter] = useState(null);
   const shownSlide = useRef(null);
-  useEffect(() => {
+  // (before paint, so the new card never shows a frame on top of the old one)
+  useLayoutEffect(() => {
     const was = shownSlide.current;
     shownSlide.current = slide;
     if (!was || was.key === slide?.key) return undefined;
     setLeaving(was);
-    const t = setTimeout(() => setLeaving(null), 450);
+    setAfter(slide?.key); // kept for the card's whole life: dropping it midway would jump its animation
+    const t = setTimeout(() => setLeaving(null), 300);
     return () => clearTimeout(t);
   }, [slide]);
   // the clock that moves the cards on
@@ -535,7 +538,7 @@ export default function Stories({ slides, label, head, onClose }) {
         </div>
         {/* one keyed list, so the card going out is the same element, not a fresh copy restarting its animations */}
         {[leaving && leaving.key !== slide.key ? leaving : null, slide].filter(Boolean).map((sl) => (sl === slide
-          ? <div key={sl.key} ref={body} className={`story-body${sound.veil ? ' veiled' : ''}`}><StoryClock.Provider value={clock}>{sl.node}</StoryClock.Provider></div>
+          ? <div key={sl.key} ref={body} className={`story-body${sound.veil ? ' veiled' : ''}${after === slide.key ? ' after' : ''}`}><StoryClock.Provider value={clock}>{sl.node}</StoryClock.Provider></div>
           : <div key={sl.key} className="story-body leaving" aria-hidden="true"><StoryClock.Provider value={NO_CLOCK}>{sl.node}</StoryClock.Provider></div>))}
         {sound.veil && sound.coming && (
           <div className="story-next" aria-hidden="true"><i>♪</i><b>{sound.coming.track}</b><em>{sound.coming.artist}</em></div>

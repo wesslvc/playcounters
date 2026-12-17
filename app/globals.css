@@ -1962,8 +1962,10 @@ form.panel .btn + .btn { margin-left:8px }
 @media (prefers-reduced-motion: reduce) { .st-bridge span { animation:none } }
 
 /* while the song changes the card waits, dimmed, the next song's name in its place */
-.story-body.leaving { animation:story-out .45s ease-in both; pointer-events:none }
-@keyframes story-out { from { opacity:1; transform:none } to { opacity:0; transform:translateY(-10px) scale(.99) } }
+/* one after the other: the old card is gone before the new one shows */
+.story-body.leaving { animation:story-out .24s ease-in both; pointer-events:none }
+.story-body.after { animation-delay:.24s }
+@keyframes story-out { from { opacity:1; transform:none } to { opacity:0; transform:translateY(-8px) } }
 .story-body.veiled { animation:none; opacity:0; transform:translateY(12px) scale(.985) }
 .story-next { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; pointer-events:none; animation:bridge-in 1s cubic-bezier(.2,.7,.2,1) both }
 .story-next i { font-style:normal; font-size:22px; opacity:.6 }

@@ -90,6 +90,8 @@ const FADE_IN = 1400;
 const XFADE = FADE_OUT + GAP; // how early before a preview ends the change starts
 // no song runs on longer than this: the next one comes in
 const MAX_PLAY = 22;
+// a tenth of a second of silence, to start a player inside a tap
+const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 const warmed = new Map();
 /** Start downloading a preview so switching to it is instant. */
 function warm(url) {
@@ -158,7 +160,7 @@ function useStorySound(slides, at, open) {
         }
         // near the end of a song, the next one comes in over it
         const near = () => {
-          if (d !== decks.current[live.current] || switching.current) return;
+          if (d !== decks.current[live.current] || switching.current || d.src === SILENCE) return;
           const h0 = heard.current.get(current.current);
           const long = h0 && d.currentTime - (h0.from ?? 0) > MAX_PLAY;
           const ending = d.duration && d.duration - d.currentTime < XFADE / 1000 + 0.4;
@@ -177,14 +179,39 @@ function useStorySound(slides, at, open) {
   };
   // sound needs a tap first on phones: the element and the audio context both
   const running = () => !ctx.current || ctx.current.state === 'running';
-  const start = (a) => (ctx.current?.resume?.() ?? Promise.resolve()).catch(() => {}).then(() => a.play()).then(() => {
+  // resume() can hang on an iPhone outside a tap: never wait on it for long
+  const wake = () => Promise.race([
+    (ctx.current?.resume?.() ?? Promise.resolve()).catch(() => {}),
+    new Promise((r) => setTimeout(r, 300)),
+  ]);
+  const start = (a) => wake().then(() => a.play()).then(() => {
     if (!running()) { setBlocked(true); return false; }
     setBlocked(false);
     return true;
   });
+  // Phones let sound start only inside a tap. On every tap (and as the story
+  // opens, still inside the tap that opened it) the audio context is made and
+  // resumed and both players are started once on a moment of silence, so
+  // later changes of song, which come after a network wait, are allowed.
+  const prime = () => {
+    const ds = deck();
+    const c = ctx.current;
+    if (c && !c._watched) {
+      c._watched = true;
+      c.onstatechange = () => { if (c.state === 'running') setBlocked(false); else if (onRef.current && c.state !== 'closed') setBlocked(true); };
+    }
+    try { c?.resume?.(); } catch { /* not allowed yet */ }
+    for (const d of ds) {
+      if (d._primed || !d.paused) continue;
+      if (!d.src) d.src = SILENCE;
+      const p = d.play();
+      if (p) p.then(() => { d._primed = true; if (d.src === SILENCE) d.pause(); else if (d !== ds[live.current]) d.pause(); }).catch(() => {});
+    }
+  };
   const tryPlay = useCallback(() => {
+    prime();
     const a = decks.current?.[live.current];
-    ctx.current?.resume?.();
+    if (a?.src === SILENCE) { playNext.current(); return; }
     if (!a?.src) { playNext.current(); return; }
     a.play().then(() => (ctx.current?.resume?.() ?? Promise.resolve())).then(() => { setBlocked(!running()); fade(a, VOL, 500); }).catch(() => setBlocked(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -285,7 +312,7 @@ function useStorySound(slides, at, open) {
     }, 120);
     const cap = setTimeout(lift, 4000); // never stuck behind a slow preview
     return () => { clearTimeout(t); clearTimeout(cap); lift(); };
-  }, [at, belongs, on, open, retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at, belongs, on, open, retry, blocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the next run's song, loaded ahead
   useEffect(() => {
@@ -313,7 +340,8 @@ function useStorySound(slides, at, open) {
       return nv;
     });
   }, [tryPlay]);
-  return { on, blocked, now, veil, coming, toggle, unlock: () => { if (on && (blocked || !running())) tryPlay(); } };
+  useLayoutEffect(() => { if (open && onRef.current) prime(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { on, blocked, now, veil, coming, toggle, unlock: () => { prime(); if (on && (blocked || !running())) tryPlay(); } };
 }
 
 /**
@@ -464,7 +492,7 @@ export default function Stories({ slides, label, head, onClose }) {
 
   if (!mounted) return null;
   return createPortal(
-    <div className="story" role="dialog" aria-modal="true" aria-roledescription="스토리" aria-label={label}>
+    <div className="story" onPointerDownCapture={sound.unlock} role="dialog" aria-modal="true" aria-roledescription="스토리" aria-label={label}>
       <div className="story-head">
         <div className="story-head-in">
           {head}
@@ -492,7 +520,6 @@ export default function Stories({ slides, label, head, onClose }) {
         className="story-stage"
         tabIndex={0}
         onPointerDown={(e) => {
-          sound.unlock();
           if (interactive(e.target)) return;
           touch.current = { x: e.clientX, y: e.clientY, at: Date.now(), moved: false };
           setHeld(true);

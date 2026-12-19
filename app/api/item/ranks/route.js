@@ -17,7 +17,7 @@ export async function GET(req) {
   const q = req.nextUrl.searchParams;
   const artistKey = q.get('artist_key');
   if (!artistKey) return NextResponse.json({ error: 'artist_key required' }, { status: 400 });
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
 
   const { data, error } = await db.rpc('item_ranks', {
     p_user: userId, p_artist_key: artistKey, p_track_key: q.get('track_key') || null,

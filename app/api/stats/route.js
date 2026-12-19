@@ -19,7 +19,7 @@ export async function GET(req) {
   const q = req.nextUrl.searchParams;
   const mode = q.get('mode') === 'artists' ? 'artists' : 'tracks';
   // Spotify and YouTube aren't measured the same way, so they can be read apart.
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   // YouTube counts are calibrated against Recap when asked for; Spotify rows
   // are unaffected either way. Harmless without a calibration too — the
   // per-play estimate is then the recorded value, so the flag changes nothing.

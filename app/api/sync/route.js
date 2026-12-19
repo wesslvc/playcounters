@@ -24,8 +24,15 @@ export async function GET(req) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
-  const { data: users, error } = await db.from('users').select(USER_COLUMNS);
+  const { data: allUsers, error } = await db.from('users').select(USER_COLUMNS);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Round-robin: pick the 15 stalest accounts each 20-min run so even hundreds
+  // of users never exceed Workers' per-invocation subrequest limit.
+  const users = [...(allUsers ?? [])]
+    .filter((u) => !(u.spotify_id?.startsWith('google:') && !u.listenbrainz_user && !u.apple_token && !u.ytm_cookie))
+    .sort((a, b) => (Date.parse(a.last_synced_at || 0) || 0) - (Date.parse(b.last_synced_at || 0) || 0))
+    .slice(0, 15);
 
   const report = [];
 

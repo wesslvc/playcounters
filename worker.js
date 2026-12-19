@@ -1,7 +1,7 @@
 import openNextHandler from './.open-next/worker.js';
 
 const CRON_ROUTES = {
-  '* * * * *': '/api/apple/poll',
+  '*/2 * * * *': '/api/apple/poll',
   '*/20 * * * *': '/api/sync',
 };
 

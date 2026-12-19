@@ -60,7 +60,7 @@ export async function GET(req) {
 
   const q = req.nextUrl.searchParams;
   const mode = q.get('mode') === 'artists' ? 'artists' : 'tracks';
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   const asked = Number(q.get('limit'));
   const limit = Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_SERIES) : 5;
   // Must match the ranking below it, or the same five items come out ordered

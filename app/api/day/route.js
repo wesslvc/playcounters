@@ -12,7 +12,7 @@ export async function GET(req) {
   const q = req.nextUrl.searchParams;
   const d = q.get('d') ?? '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return NextResponse.json({ error: 'd required' }, { status: 400 });
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   const from = Date.parse(`${d}T00:00:00Z`) - KST;
   const { data, error } = await db.rpc('top_items', {
     p_user: userId, p_from: new Date(from).toISOString(), p_to: new Date(from + 864e5).toISOString(),

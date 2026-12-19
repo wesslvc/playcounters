@@ -25,6 +25,7 @@ const TABS = [
 const SOURCES = [
   { value: 'all', label: '전체 출처' },
   { value: 'spotify', label: 'Spotify' },
+  { value: 'apple', label: 'Apple Music' },
   { value: 'youtube', label: 'YouTube' },
 ];
 const MODES = [['tracks', '곡'], ['artists', '가수']];

@@ -35,7 +35,7 @@ export async function GET(req, { params }) {
   const userId = currentUserId();
   if (!userId) return NextResponse.json({ error: 'not signed in' }, { status: 401 });
   const q = req.nextUrl.searchParams;
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   const estimate = q.get('estimate') === '1';
 
   const sp = await spotifyFor(userId, NEEDS);

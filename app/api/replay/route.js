@@ -24,7 +24,7 @@ export async function GET(req) {
   if (!Number.isInteger(year) || ![1, 2, 3, 4].includes(q)) {
     return NextResponse.json({ error: 'year and q required' }, { status: 400 });
   }
-  const src = ['spotify', 'youtube'].includes(sp.get('source')) ? sp.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(sp.get('source')) ? sp.get('source') : 'all';
   const estimate = sp.get('estimate') === '1';
 
   const m0 = (q - 1) * 3 + 1;

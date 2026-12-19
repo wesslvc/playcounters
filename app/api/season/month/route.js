@@ -26,7 +26,7 @@ export async function GET(req) {
 
   const q = req.nextUrl.searchParams;
   const mode = q.get('mode') === 'artists' ? 'artists' : 'tracks';
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   const estimate = q.get('estimate') === '1';
 
   const year = Number(q.get('year'));

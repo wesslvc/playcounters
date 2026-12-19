@@ -7,9 +7,17 @@ export const maxDuration = 30;
 export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 
+const MAX_POLL_USERS = 20;
+
+const stateAt = (st) => {
+  if (!st?.at) return 0;
+  return typeof st.at === 'number' ? st.at : (Date.parse(st.at) || 0);
+};
+
 /**
- * Every minute (Cloudflare Workers cron): poll Apple Music and YouTube Music
- * recently-played histories for all connected listeners.
+ * Every 2 minutes (Cloudflare Workers cron): round-robin poll Apple Music and
+ * YouTube Music recently-played histories for connected listeners (capped at
+ * 20 jobs per invocation to stay safely under Workers' 50-subrequest limit).
  */
 export async function GET(req) {
   const auth = req.headers.get('authorization');
@@ -26,24 +34,24 @@ export async function GET(req) {
   if (aErr) return NextResponse.json({ error: aErr.message }, { status: 500 });
   if (yErr) return NextResponse.json({ error: yErr.message }, { status: 500 });
 
+  // Merge and sort by oldest checked timestamp so every user gets fair turns
+  const queue = [
+    ...(appleUsers ?? []).map((u) => ({ svc: 'apple', user: u, at: stateAt(u.apple_state) })),
+    ...(ytmUsers ?? []).map((u) => ({ svc: 'ytm', user: u, at: stateAt(u.ytm_state) })),
+  ].sort((a, b) => a.at - b.at).slice(0, MAX_POLL_USERS);
+
   const report = [];
-  for (const user of appleUsers ?? []) {
+  for (const job of queue) {
     try {
-      const r = await syncApple(user);
-      report.push({ svc: 'apple', user: user.spotify_id, ...r });
+      const r = job.svc === 'apple' ? await syncApple(job.user) : await syncYtm(job.user);
+      report.push({ svc: job.svc, user: job.user.spotify_id, ...r });
     } catch (e) {
-      console.error('apple poll failed for', user.spotify_id, e.message);
-      report.push({ svc: 'apple', user: user.spotify_id, error: e.message });
+      console.error(`${job.svc} poll failed for`, job.user.spotify_id, e.message);
+      report.push({ svc: job.svc, user: job.user.spotify_id, error: e.message });
     }
   }
-  for (const user of ytmUsers ?? []) {
-    try {
-      const r = await syncYtm(user);
-      report.push({ svc: 'ytm', user: user.spotify_id, ...r });
-    } catch (e) {
-      console.error('ytm poll failed for', user.spotify_id, e.message);
-      report.push({ svc: 'ytm', user: user.spotify_id, error: e.message });
-    }
-  }
-  return NextResponse.json({ ok: true, at: new Date().toISOString(), report }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(
+    { ok: true, at: new Date().toISOString(), total: (appleUsers?.length ?? 0) + (ytmUsers?.length ?? 0), ran: queue.length, report },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }

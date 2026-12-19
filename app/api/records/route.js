@@ -16,7 +16,7 @@ export async function GET(req) {
   if (!userId) return NextResponse.json({ error: 'not signed in' }, { status: 401 });
 
   const q = req.nextUrl.searchParams;
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
 
   // Weighted the same way as the chart, so a record agrees with the counts
   // shown beside it.

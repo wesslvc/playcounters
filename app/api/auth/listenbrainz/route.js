@@ -10,6 +10,9 @@ export const dynamic = 'force-dynamic';
  * Not signed in: a ListenBrainz-only user, spotify_id "listenbrainz:<name>".
  */
 export async function POST(req) {
+  const me = currentUserId();
+  if (!me) return NextResponse.json({ error: '먼저 Google로 로그인해 주세요.' }, { status: 401 });
+
   const { token } = await req.json().catch(() => ({}));
   if (!token || typeof token !== 'string') return NextResponse.json({ error: 'ListenBrainz 아이디 또는 토큰을 입력해 주세요.' }, { status: 400 });
   let name;
@@ -20,25 +23,11 @@ export async function POST(req) {
   }
   if (!name) return NextResponse.json({ error: 'ListenBrainz 아이디 또는 토큰을 찾을 수 없어요. 다시 확인해 주세요.' }, { status: 400 });
 
-  const me = currentUserId();
-  if (me) {
-    const { data: other } = await db.from('users').select('id').eq('listenbrainz_user', name).maybeSingle();
-    if (other && other.id !== me) return NextResponse.json({ error: '이 ListenBrainz 계정은 이미 다른 사용자에 연결돼 있어요.' }, { status: 409 });
-    const { error } = await db.from('users').update({ listenbrainz_user: name }).eq('id', me);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, name, linked: true });
-  }
-
-  const { data, error } = await db.from('users').upsert({
-    spotify_id: `listenbrainz:${name.toLowerCase()}`,
-    listenbrainz_user: name,
-    display_name: name,
-    refresh_token: '',
-  }, { onConflict: 'spotify_id' }).select('id').single();
+  const { data: other } = await db.from('users').select('id').eq('listenbrainz_user', name).maybeSingle();
+  if (other && other.id !== me) return NextResponse.json({ error: '이 ListenBrainz 계정은 이미 다른 사용자에 연결돼 있어요.' }, { status: 409 });
+  const { error } = await db.from('users').update({ listenbrainz_user: name }).eq('id', me);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const res = NextResponse.json({ ok: true, name, linked: false });
-  res.cookies.set(sessionCookie(data.id));
-  return res;
+  return NextResponse.json({ ok: true, name, linked: true });
 }
 
 /** Disconnect: plays already stored stay. */

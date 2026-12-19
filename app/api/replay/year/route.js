@@ -24,7 +24,7 @@ export async function GET(req) {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) {
     return NextResponse.json({ error: 'year required' }, { status: 400 });
   }
-  const src = ['spotify', 'youtube'].includes(sp.get('source')) ? sp.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(sp.get('source')) ? sp.get('source') : 'all';
   const estimate = sp.get('estimate') === '1';
 
   const from = yearStart(year);

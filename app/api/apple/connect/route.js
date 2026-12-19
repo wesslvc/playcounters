@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req) {
   const me = currentUserId();
-  const { token, name } = await req.json().catch(() => ({}));
+  if (!me) return NextResponse.json({ error: '먼저 Google로 로그인해 주세요.' }, { status: 401 });
+  const { token } = await req.json().catch(() => ({}));
   const t = typeof token === 'string' ? token.trim().replace(/^["']|["']$/g, '') : '';
   if (!t) return NextResponse.json({ error: '토큰을 넣어 주세요.' }, { status: 400 });
 
@@ -33,33 +34,13 @@ export async function POST(req) {
   const state = { ids: tracks.map((x) => x.id), at: Date.now() };
   const recent = tracks.slice(0, 5).map((x) => ({ track: x.track, artist: x.artist, album: x.album }));
 
-  if (me) {
-    const { error } = await db.from('users').update({
-      apple_token: t,
-      apple_error: null,
-      apple_state: state,
-    }).eq('id', me);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, linked: true, recent });
-  }
-
-  // Standalone Apple Music sign-in
-  const hash = crypto.createHash('sha256').update(t).digest('hex').slice(0, 20);
-  const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 32) : 'Apple Music 리스너';
-  const { data: user, error } = await db.from('users').upsert({
-    spotify_id: `apple:${hash}`,
-    display_name: cleanName,
-    refresh_token: '',
+  const { error } = await db.from('users').update({
     apple_token: t,
     apple_error: null,
     apple_state: state,
-    last_synced_at: new Date().toISOString(),
-  }, { onConflict: 'spotify_id' }).select('id').single();
+  }).eq('id', me);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  const res = NextResponse.json({ ok: true, linked: false, recent });
-  res.cookies.set(sessionCookie(user.id));
-  return res;
+  return NextResponse.json({ ok: true, linked: true, recent });
 }
 
 /** Run an immediate Apple Music poll check for the signed-in user. */

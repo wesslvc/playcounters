@@ -12,7 +12,7 @@ export async function GET(req) {
   const userId = currentUserId();
   if (!userId) return NextResponse.json({ error: 'not signed in' }, { status: 401 });
   const q = req.nextUrl.searchParams;
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   const { data, error } = await db.rpc('play_clock', {
     p_user: userId,
     p_from: q.get('from') || '1970-01-01T00:00:00Z',

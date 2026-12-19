@@ -26,7 +26,7 @@ export async function GET(req) {
   const artist = q.get('artist');
   if (!artist) return NextResponse.json({ error: 'artist required' }, { status: 400 });
   const track = q.get('track') || null;
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   const estimate = q.get('estimate') === '1';
 
   const keys = {

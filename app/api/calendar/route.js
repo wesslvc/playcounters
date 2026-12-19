@@ -25,7 +25,7 @@ export async function GET(req) {
   if (!userId) return NextResponse.json({ error: 'not signed in' }, { status: 401 });
 
   const q = req.nextUrl.searchParams;
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
 
   const { data, error } = await rpcAll(
     'play_calendar', { p_user: userId, p_tz: TZ, p_source: src }, MAX_LIMIT

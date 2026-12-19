@@ -1,10 +1,8 @@
-import { lastfmReady } from '@/lib/lastfm';
 import { googleReady } from '@/lib/google';
 
-/** Clean, editorial signed-out front page with Google + Spotify + Apple Music sign-in. */
+/** Clean, editorial signed-out front page with Google-only sign-in. */
 export default function Landing({ failed }) {
   const hasGoogle = googleReady();
-  const hasLastfm = lastfmReady();
 
   return (
     <div className="landing">
@@ -27,24 +25,24 @@ export default function Landing({ failed }) {
 
         <h1>들은 만큼,<br />기록됩니다.</h1>
         <p className="landing-lede">
-          Spotify, Apple Music, YouTube 재생 기록을 한곳에 모아
+          Spotify, Apple Music, YouTube Music 재생 기록을 한곳에 모아
           기간별 차트, 월간 그랑프리, 리플레이, Awards로 정리합니다.
         </p>
 
         {failed && (
           <p className="err" style={{ marginBottom: 16 }}>
             {failed === 'denied'
-              ? '연결이 취소됐습니다.'
-              : failed === 'google-off'
-                ? 'Google 로그인이 아직 설정되지 않았습니다.'
-                : failed === 'lastfm-off'
-                  ? 'Last.fm 연결이 아직 준비되지 않았습니다.'
+              ? '로그인이 취소됐습니다.'
+              : failed === 'google-only'
+                ? 'Google 계정으로만 로그인할 수 있습니다.'
+                : failed === 'google-off'
+                  ? 'Google 로그인이 아직 설정되지 않았습니다.'
                   : '로그인에 실패했습니다. 다시 시도해 주세요.'}
           </p>
         )}
 
         <div className="landing-auth">
-          {hasGoogle && (
+          {hasGoogle ? (
             <a className="btn google-btn" href="/api/auth/google/login">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                 <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z" />
@@ -54,19 +52,15 @@ export default function Landing({ failed }) {
               </svg>
               Google로 계속하기
             </a>
+          ) : (
+            <span className="note">Google 로그인 설정이 필요합니다.</span>
           )}
-          <a className="btn" href="/api/auth/login">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.6 14.4a.75.75 0 0 1-1.03.25c-2.82-1.72-6.37-2.11-10.55-1.16a.75.75 0 1 1-.33-1.46c4.58-1.05 8.5-.6 11.66 1.34a.75.75 0 0 1 .25 1.03zm1.23-2.73a.94.94 0 0 1-1.29.31c-3.23-1.98-8.15-2.56-11.97-1.4a.94.94 0 1 1-.55-1.8c4.37-1.33 9.79-.68 13.5 1.6a.94.94 0 0 1 .31 1.29zm.11-2.84c-3.87-2.3-10.26-2.51-13.96-1.39a1.12 1.12 0 1 1-.65-2.15c4.25-1.29 11.3-1.04 15.76 1.61a1.12 1.12 0 0 1-1.15 1.93z" /></svg>
-            Spotify로 계속하기
-          </a>
         </div>
 
         <p className="landing-alt-links">
-          <a href="/connect?tab=apple">Apple Music 토큰으로 시작</a>
+          <span>로그인 후 Spotify · YouTube Music · Apple Music 연동</span>
           <span>·</span>
-          <a href="/connect?tab=listenbrainz">ListenBrainz</a>
-          {hasLastfm && <><span>·</span><a href="/api/auth/lastfm/login">Last.fm</a></>}
-          {!hasGoogle && <><span>·</span><span className="muted">Google 로그인은 키 설정 후 활성화</span></>}
+          <a href="/connect">연동 방법 미리보기</a>
         </p>
 
         <dl className="landing-list">
@@ -77,7 +71,7 @@ export default function Landing({ failed }) {
         </dl>
 
         <p className="landing-foot">
-          30초 이상 재생된 곡만 집계하며, Spotify 확장 스트리밍 기록 JSON과 YouTube Music Takeout을 합칠 수 있습니다.
+          30초 이상 재생된 곡만 집계하며, Spotify · Apple Music · YouTube Music 과거 기록을 합칠 수 있습니다.
         </p>
       </div>
     </div>

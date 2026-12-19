@@ -1314,7 +1314,7 @@ export async function GET(req) {
   const q = req.nextUrl.searchParams;
   const view = q.get('view') || 'chart';
   const mode = q.get('mode') === 'artists' ? 'artists' : 'tracks';
-  const src = ['spotify', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
+  const src = ['spotify', 'apple', 'youtube'].includes(q.get('source')) ? q.get('source') : 'all';
   const estimate = q.get('estimate') === '1';
 
   const ck = `${userId}|${q.toString()}`;

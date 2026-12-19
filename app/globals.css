@@ -2582,3 +2582,82 @@ form.panel .btn + .btn { margin-left:8px }
   from { transform:translateX(0) }
   to { transform:translateX(-180px) }
 }
+
+/* ==========================================================================
+   v5 Polish — Atomic Theme Switching, Consistent Story Contrast,
+   and Tighter Card Proportions (No Dead Whitespace!)
+   ========================================================================== */
+
+/* Atomic light <-> dark theme toggle: disable transitions for 1 frame so nothing lags */
+[data-theme-switching],
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition:none !important;
+}
+
+/* Consistent dark-mode shadows & contrast */
+:root[data-theme="dark"] {
+  --shadow:0 1px 2px rgba(0,0,0,.35), 0 12px 32px -14px rgba(0,0,0,.65);
+  --scrim:rgba(0,0,0,.64);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --shadow:0 1px 2px rgba(0,0,0,.35), 0 12px 32px -14px rgba(0,0,0,.65);
+    --scrim:rgba(0,0,0,.64);
+  }
+}
+
+/* Smooth Story backdrops: eliminate harsh bright <-> black snaps */
+.story-bg {
+  background-color:#12131d;
+  background-image:radial-gradient(circle at 30% 20%, rgba(91,82,246,.35), transparent 60%), linear-gradient(180deg, #161826, #0b0c12);
+  filter:blur(62px) saturate(1.4) brightness(.52);
+  animation:fade .65s ease-out;
+}
+.story-photo {
+  filter:brightness(.72) saturate(1.08);
+  animation:fade .65s ease-out;
+}
+.story-stage::after {
+  background:linear-gradient(180deg, rgba(6,6,10,.46) 0%, rgba(6,6,10,.26) 38%, rgba(6,6,10,.70) 100%);
+}
+.story-ambient {
+  background-color:#07080e;
+  filter:blur(92px) saturate(1.5) brightness(.32);
+  animation:fade .7s ease-out;
+}
+
+/* Eliminate excess whitespace inside Story & Dashboard cards */
+.awards { align-items:start }
+.award { height:auto }
+
+.persona-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px }
+.persona-tile {
+  padding:14px 14px; border-radius:16px;
+  background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+}
+.persona-tile span { display:block; font-size:11.5px; color:rgba(255,255,255,.68); margin-bottom:4px }
+.persona-tile b { display:block; font-size:17px; font-weight:800; letter-spacing:-.025em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+
+.season-quad { gap:12px; margin-top:14px }
+.season-cell { padding:10px }
+.season-cell .cover { width:100% !important; height:auto !important; aspect-ratio:1; border-radius:10px; margin-bottom:6px }
+
+.gf-svg { width:min(266px, 88%) }
+
+/* Balance list spacing inside Story cards so 3–5 items don't leave a hollow bottom */
+.story-body .st-list { flex:1; justify-content:center; gap:8px; margin:12px 0 }
+.story-body .st-list.lg { gap:10px }
+.story-body .st-end .st-list { flex:0; justify-content:flex-start; gap:4px; margin:10px 0 0 }
+
+@media (min-width:900px) {
+  .replay-bento { align-items:stretch }
+  .replay-bento .replay-no1 {
+    display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start;
+    gap:16px; padding:24px;
+  }
+  .replay-bento .replay-no1 > .cover { width:168px !important; height:168px !important }
+  .yr-pair .replay-no1 { align-items:center }
+}

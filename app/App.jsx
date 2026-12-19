@@ -117,9 +117,17 @@ export default function App({ initialTab = 'chart' }) {
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
+    const root = document.documentElement;
+    root.dataset.themeSwitching = '1';
     setTheme(next);
-    document.documentElement.dataset.theme = next;
+    root.dataset.theme = next;
     try { localStorage.setItem('theme', next); } catch {}
+    // Flush layout once, then re-enable transitions on the next paint so every
+    // element switches theme atomically without mismatched transition flashes.
+    void root.offsetHeight;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => { delete root.dataset.themeSwitching; });
+    });
   }
 
   useEffect(() => {

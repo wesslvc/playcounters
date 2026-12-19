@@ -26,7 +26,7 @@ function fetchPreview(song) {
 const VOL = 0.88;
 const XFADE_S = 1.25;
 const END_XFADE_S = 1.8;
-const MAX_PLAY_S = 27.8;
+const MAX_PLAY_S = 18.5;
 
 const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
@@ -137,6 +137,8 @@ function useStorySound(slides, at, open) {
   slidesRef.current = slides;
   const currentKey = useRef(null);
   const currentAct = useRef(null);
+  const playedKeys = useRef(new Set());
+  const slidesOnSong = useRef(0);
   const swapToken = useRef(null);
   const switching = useRef(false);
   const atRef = useRef(at);
@@ -272,6 +274,8 @@ function useStorySound(slides, at, open) {
     live.current = live.current === 0 ? 1 : 0;
     currentKey.current = k;
     currentAct.current = actTag ?? null;
+    playedKeys.current.add(k);
+    slidesOnSong.current = 1;
     setNow({
       artist: song.track ? song.artist : p.artist,
       track: song.track ?? p.track,
@@ -293,9 +297,15 @@ function useStorySound(slides, at, open) {
     return true;
   };
 
-  /** Try candidates from `list` in order until one has a valid Apple preview. */
-  const playFirstValid = async (list, actTag, skipKey = null) => {
-    for (const song of list) {
+  /** Try candidates from `list` in order; when `avoidPlayed` is true, prefer songs not yet played in this story. */
+  const playFirstValid = async (list, actTag, { avoidPlayed = true, skipKey = null } = {}) => {
+    const ordered = avoidPlayed
+      ? [
+          ...list.filter((s) => !playedKeys.current.has(songKey(s))),
+          ...list.filter((s) => playedKeys.current.has(songKey(s))),
+        ]
+      : list;
+    for (const song of ordered) {
       if (skipKey && songKey(song) === skipKey) continue;
       const ok = await crossfadeTo(song, actTag);
       if (ok) return true;
@@ -308,10 +318,11 @@ function useStorySound(slides, at, open) {
     if (!onRef.current) return;
     const sl = slidesRef.current[atRef.current];
     const list = listOf(sl);
-    // Prefer another song from this slide/act first; if only 1, smoothly replay it
+    // Prefer an unplayed candidate from this slide first, then any other song, else replay smoothly
+    const unplayed = list.filter((x) => songKey(x) !== currentKey.current && !playedKeys.current.has(songKey(x)));
     const other = list.filter((x) => songKey(x) !== currentKey.current);
-    const candidates = other.length ? other : list;
-    if (candidates.length) playFirstValid(candidates, sl?.act ?? null);
+    const candidates = unplayed.length ? unplayed : (other.length ? other : list);
+    if (candidates.length) playFirstValid(candidates, sl?.act ?? null, { avoidPlayed: false });
   };
 
   const tryPlay = useCallback(() => {
@@ -320,7 +331,7 @@ function useStorySound(slides, at, open) {
     if (!a?.src || a.src === SILENCE) {
       const sl = slidesRef.current[atRef.current];
       const list = listOf(sl);
-      if (list.length) playFirstValid(list, sl?.act ?? null);
+      if (list.length) playFirstValid(list, sl?.act ?? null, { avoidPlayed: !sl?.exact });
       return;
     }
     wake()
@@ -329,32 +340,46 @@ function useStorySound(slides, at, open) {
       .catch(() => setBlocked(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Reset play-history when story closes/reopens or switches period
+  const firstSlideKey = slides[0]?.key ?? '';
+  useEffect(() => {
+    if (!open) return;
+    playedKeys.current = new Set();
+    slidesOnSong.current = 0;
+  }, [open, firstSlideKey, slides.length]);
+
   // Card-to-song matching:
-  // - Stay smoothly on the current song whenever the slide shares the same `act`,
-  //   is marked `keep`, or already lists the currently playing song.
-  // - The moment the card moves to a NEW act or a card whose featured song
-  //   does NOT match what's playing, pre-buffer & crossfade into THAT card's song!
+  // - Exact cards (the featured song is directly displayed on screen) always play their exact song.
+  // - Non-exact cards stay continuous ONLY within the same short Act (max 2 cards) and never
+  //   overstay across acts. Moving to a new Act crossfades to an unplayed, card-relevant song.
   const slide = slides[at];
   useEffect(() => {
     if (!open || !on || blocked || !slide) return undefined;
     const list = listOf(slide);
-    if (!list.length || slide.keep) return undefined;
+    if (!list.length) return undefined;
 
     const cur = currentKey.current;
     const sameAct = Boolean(slide.act && currentAct.current && slide.act === currentAct.current);
-    const listedHere = Boolean(cur && list.some((x) => songKey(x) === cur));
-
-    // If a card is explicitly `exact` (e.g. a specific award winner or #1 song),
-    // match its lead song; otherwise stay continuous within the same Act or when listed.
     const leadKey = songKey(slide.song);
+
     if (cur) {
-      if (slide.exact && leadKey && leadKey === cur) return undefined;
-      if (!slide.exact && (sameAct || listedHere)) return undefined;
+      if (slide.exact) {
+        if (leadKey && leadKey === cur) {
+          slidesOnSong.current += 1;
+          return undefined;
+        }
+      } else if ((sameAct || slide.keep) && slidesOnSong.current < 2) {
+        slidesOnSong.current += 1;
+        return undefined;
+      }
     }
 
     const t = setTimeout(() => {
       if (atRef.current !== at) return;
-      playFirstValid(list, slide.act ?? null);
+      playFirstValid(list, slide.act ?? null, {
+        avoidPlayed: !slide.exact,
+        skipKey: slide.exact ? null : cur,
+      });
     }, cur ? 90 : 40);
     return () => clearTimeout(t);
   }, [at, on, open, blocked, slide?.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -414,19 +439,24 @@ function useStorySound(slides, at, open) {
 
 function Backdrop({ photo, bg, ambient }) {
   const src = photo ? hiRes(photo) : bg ?? null;
-  const id = `${photo ? 'p' : 'b'}:${src ?? ''}`;
-  const [layers, setLayers] = useState([]);
+  const id = `${photo ? 'p' : 'b'}:${src ?? 'none'}`;
+  const [layers, setLayers] = useState([{ id, src, photo: Boolean(photo) }]);
   useEffect(() => {
     setLayers((ls) => (ls[ls.length - 1]?.id === id ? ls : [...ls.slice(-1), { id, src, photo: Boolean(photo) }]));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (layers.length < 2) return undefined;
-    const t = setTimeout(() => setLayers((ls) => ls.slice(-1)), 900);
+    const t = setTimeout(() => setLayers((ls) => ls.slice(-1)), 750);
     return () => clearTimeout(t);
   }, [layers]);
-  return layers.map((l) => (l.src
-    ? <span key={l.id} className={ambient ? 'story-ambient' : (l.photo ? 'story-photo' : 'story-bg')} style={{ backgroundImage: `url(${l.src})` }} aria-hidden="true" />
-    : null));
+  return layers.map((l) => (
+    <span
+      key={l.id}
+      className={ambient ? 'story-ambient' : (l.photo ? 'story-photo' : 'story-bg')}
+      style={l.src ? { backgroundImage: `url(${l.src})` } : undefined}
+      aria-hidden="true"
+    />
+  ));
 }
 
 const NO_CLOCK = { restart: () => {} };

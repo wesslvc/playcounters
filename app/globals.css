@@ -2484,3 +2484,101 @@ form.panel .btn + .btn { margin-left:8px }
   flex:none; min-width:44px; text-align:center; padding:5px 8px; border-radius:8px;
   background:rgba(255,255,255,.14); font-size:11.5px; font-weight:750; letter-spacing:-.01em;
 }
+
+/* ==========================================================================
+   v4 Refinement — Natural Top-Down PC Layout & True Full-Bleed Mobile Story
+   ========================================================================== */
+
+/* Mobile full-bleed Story: collapse top header by default so the card fills 100dvh */
+.story-play.mobile-only { display:none }
+@media (max-width:640px) {
+  .story { padding:0 }
+  .story-play.mobile-only { display:grid }
+  .story-head {
+    display:none; position:fixed; top:0; left:0; right:0; z-index:20;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px 16px;
+    background:rgba(10,10,14,.92); -webkit-backdrop-filter:blur(22px); backdrop-filter:blur(22px);
+    border-bottom:1px solid rgba(255,255,255,.14);
+  }
+  .story-head.mobile-open { display:flex }
+  .story-theater { padding:0; height:100dvh; width:100vw }
+  .story-theater .story-wrap { width:100%; height:100% }
+  .story .story-stage {
+    width:100vw; height:100dvh; max-width:none; border-radius:0; border:0;
+  }
+  .story-bars { top:calc(env(safe-area-inset-top) + 10px) }
+  .story-top { top:calc(env(safe-area-inset-top) + 20px); left:12px; right:10px; gap:5px }
+  .story-now-pill { max-width:calc(100% - 178px); height:28px; padding:0 10px 0 8px }
+  .story-play { width:28px; height:28px }
+  .story .story-body { inset:calc(env(safe-area-inset-top) + 56px) 20px calc(env(safe-area-inset-bottom) + 20px) }
+}
+
+/* Natural top-down PC Chart Layout: Header band on top + Main Chart left + Insights right */
+.chart-header { padding:20px 0 6px }
+.chart-header .picks { margin-bottom:16px }
+.chart-header .hero-t { margin:4px 0 18px }
+.chart-body { display:flex; flex-direction:column }
+.chart-aside { margin-top:20px }
+.chart-aside .gp-link { margin-top:0; margin-bottom:14px }
+
+@media (min-width:960px) {
+  .app { max-width:1080px; padding:0 32px }
+  .top { margin:0 -32px; padding:0 32px }
+
+  .chart-header {
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) 440px;
+    gap:28px;
+    align-items:end;
+    padding:26px 0 22px;
+    border-bottom:1px solid var(--hair);
+  }
+  .chart-header .hero-t { font-size:clamp(38px, 3.6vw, 48px); margin:6px 0 0 }
+  .chart-header-stats .stats {
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    padding:16px 18px; border-radius:18px; background:var(--surface); border:1px solid var(--hair);
+  }
+  .chart-header-stats .stat { padding:0 12px }
+  .chart-header-stats .stat:first-child { padding-left:0 }
+  .chart-header-stats .stat b { font-size:22px }
+
+  .chart-body {
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) 320px;
+    gap:32px;
+    align-items:start;
+    margin-top:22px;
+  }
+  .chart-main { order:1; min-width:0 }
+  .chart-aside {
+    order:2; margin-top:0; position:sticky; top:84px;
+    display:flex; flex-direction:column; gap:14px;
+  }
+  .chart-aside .gp-link { margin:0 }
+  .chart-aside .highlights { grid-template-columns:1fr; margin:0 }
+
+  /* Keep YearReplay readable & balanced on desktop */
+  .yr { max-width:960px; margin:0 auto }
+  .view.season { max-width:920px; margin:0 auto }
+}
+
+/* ---------- Animated Globe + Orbiting Airplane (Replay Scale Card) ---------- */
+.gf { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; margin:4px 0 }
+.gf-svg { width:min(246px, 84%); height:auto; overflow:visible; filter:drop-shadow(0 16px 32px rgba(0,0,0,.45)) }
+.gf-map { animation:gf-scroll 14s linear infinite }
+.gf-orbit { transform-origin:130px 105px; animation:gf-spin 5.5s linear infinite }
+.gf-trail { stroke:rgba(255,255,255,.55); stroke-width:2.2; stroke-linecap:round; filter:drop-shadow(0 0 6px rgba(155,190,255,.8)) }
+.gf-readout { text-align:center }
+.gf-laps { font-size:28px; font-weight:800; letter-spacing:-.04em; line-height:1.1 }
+.gf-laps b { font-size:40px; font-weight:850; letter-spacing:-.05em; margin:0 2px }
+.gf-laps small { font-size:18px; font-weight:700; opacity:.82; margin-left:2px }
+.gf-km { font-size:12.5px; color:rgba(255,255,255,.68); margin-top:4px }
+
+@keyframes gf-spin {
+  from { transform:rotate(0deg) }
+  to { transform:rotate(360deg) }
+}
+@keyframes gf-scroll {
+  from { transform:translateX(0) }
+  to { transform:translateX(-180px) }
+}

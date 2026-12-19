@@ -436,6 +436,7 @@ export default function Stories({ slides, label, head, onClose }) {
   const [dir, setDir] = useState(1);
   const [auto, setAuto] = useState(true);
   const [held, setHeld] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const tRef = useRef(0);
   const bar = useRef(null);
   const stage = useRef(null);
@@ -488,7 +489,7 @@ export default function Stories({ slides, label, head, onClose }) {
     return () => clearTimeout(t);
   }, [slide]);
 
-  const running = auto && !held && at < n - 1;
+  const running = auto && !held && !sheetOpen && at < n - 1;
   useEffect(() => {
     if (!running) return undefined;
     let raf;
@@ -566,13 +567,13 @@ export default function Stories({ slides, label, head, onClose }) {
   return createPortal(
     <div className="story" onPointerDownCapture={sound.unlock} role="dialog" aria-modal="true" aria-roledescription="스토리" aria-label={label}>
       {slide && <Backdrop photo={slide.photo} bg={slide.bg} ambient />}
-      <div className="story-head">
-        <div className="story-head-in">
+      <div className={`story-head${sheetOpen ? ' mobile-open' : ''}`}>
+        <div className="story-head-in" onClick={(e) => { if (e.target.closest('button')) setSheetOpen(false); }}>
           {head}
           {chapters.length > 1 && (
             <nav className="story-ch" aria-label="부문">
               {chapters.map((c) => (
-                <button key={c.name} className="chip" aria-pressed={c.name === chapter} onClick={() => go(c.start)}>{c.name}</button>
+                <button key={c.name} className="chip" aria-pressed={c.name === chapter} onClick={() => { go(c.start); setSheetOpen(false); }}>{c.name}</button>
               ))}
             </nav>
           )}
@@ -639,6 +640,11 @@ export default function Stories({ slides, label, head, onClose }) {
                   )}
                 </span>
                 <span className="story-n">{shown}/{total}</span>
+                {(head || chapters.length > 1) && (
+                  <button className="story-play mobile-only" onClick={() => setSheetOpen((v) => !v)} aria-label="목차 및 기간">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                  </button>
+                )}
                 {sound.on && (
                   <button className="story-play" onClick={sound.skipTrack} title="이 카드의 다른 노래 (N)" aria-label="다른 노래">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5l6.5 4.5L3 12.5zM11.5 3.5v9" fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -654,6 +660,11 @@ export default function Stories({ slides, label, head, onClose }) {
                     ? <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
                     : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor" /></svg>}
                 </button>
+                {onClose && (
+                  <button className="story-play mobile-only" onClick={onClose} aria-label="닫기">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+                  </button>
+                )}
               </div>
 
               {[leaving && leaving.key !== slide.key ? leaving : null, slide].filter(Boolean).map((sl) => (sl === slide

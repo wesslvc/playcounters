@@ -396,51 +396,33 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
 
   return (
     <section className="view chart">
-      <div className="chart-grid">
-        <aside className="chart-side">
-          <div className="chart-side-card">
-            <div className="toolbar">
-              <div className="picks">
-                <button className="chip" aria-pressed={!sel} onClick={() => setSel(null)}>전체</button>
-                <Picker value={sel?.y ?? null} label={sel?.y ? `${sel.y}년` : '연도'} options={years}
-                        onChange={(y) => setSel({ y, m: null, w: null, d: null })} />
-                <Picker value={sel?.m ?? null} label={sel?.m ? `${sel.m}월` : '월'} options={months}
-                        disabled={!sel?.y} onChange={(m) => setSel((p) => ({ ...p, m, w: null, d: null }))} />
-                <Picker value={sel?.w ?? null} label={sel?.w ? WEEK_LABELS[sel.w - 1] : '주'} options={weeks}
-                        disabled={!sel?.y || sel.m == null} onChange={(w) => setSel((p) => ({ ...p, w, d: null }))} />
-                <Picker value={sel?.d ?? null} label={sel?.d ? `${sel.d}일` : '일'} options={days}
-                        disabled={!sel?.y || sel.m == null} onChange={(d) => setSel((p) => ({ ...p, d }))} />
-              </div>
-            </div>
-
-            <div className="hero">
-              <p className="hero-k">{rangeLabel(sel, cal)}</p>
-              <h1 className="hero-t">{rangeTitle(sel)}</h1>
-              <div className="stats">
-                <Stat value={s ? s.plays.toLocaleString() : '—'} label="재생" />
-                <Stat value={s ? Math.round(s.minutes / 60).toLocaleString() : '—'} label="시간" />
-                <Stat value={s ? s.items.toLocaleString() : '—'} label={mode === 'tracks' ? '곡' : '가수'} />
-                <Stat value={s ? s.days.toLocaleString() : '—'} label="들은 날" />
-              </div>
-              {(isMonth || (sel?.y && sel.m == null)) && (
-                <button className="gp-link" onClick={() => go('season', { year: sel.y })}>
-                  <span>{isMonth
-                    ? `${sel.m}월 그랑프리${liveMonth ? ' · 진행 중' : ''}`
-                    : `${sel.y} 시즌`}</span>
-                  <b>스탠딩</b>
-                </button>
-              )}
-            </div>
+      <div className="chart-header">
+        <div className="chart-header-left">
+          <div className="picks">
+            <button className="chip" aria-pressed={!sel} onClick={() => setSel(null)}>전체</button>
+            <Picker value={sel?.y ?? null} label={sel?.y ? `${sel.y}년` : '연도'} options={years}
+                    onChange={(y) => setSel({ y, m: null, w: null, d: null })} />
+            <Picker value={sel?.m ?? null} label={sel?.m ? `${sel.m}월` : '월'} options={months}
+                    disabled={!sel?.y} onChange={(m) => setSel((p) => ({ ...p, m, w: null, d: null }))} />
+            <Picker value={sel?.w ?? null} label={sel?.w ? WEEK_LABELS[sel.w - 1] : '주'} options={weeks}
+                    disabled={!sel?.y || sel.m == null} onChange={(w) => setSel((p) => ({ ...p, w, d: null }))} />
+            <Picker value={sel?.d ?? null} label={sel?.d ? `${sel.d}일` : '일'} options={days}
+                    disabled={!sel?.y || sel.m == null} onChange={(d) => setSel((p) => ({ ...p, d }))} />
           </div>
+          <p className="hero-k">{rangeLabel(sel, cal)}</p>
+          <h1 className="hero-t">{rangeTitle(sel)}</h1>
+        </div>
+        <div className="chart-header-stats">
+          <div className="stats">
+            <Stat value={s ? s.plays.toLocaleString() : '—'} label="재생" />
+            <Stat value={s ? Math.round(s.minutes / 60).toLocaleString() : '—'} label="시간" />
+            <Stat value={s ? s.items.toLocaleString() : '—'} label={mode === 'tracks' ? '곡' : '가수'} />
+            <Stat value={s ? s.days.toLocaleString() : '—'} label="들은 날" />
+          </div>
+        </div>
+      </div>
 
-          {!error && !loading && rows.length > 0 && (
-            <div className="chart-side-highlights">
-              <Highlights rows={rows} ranks={ranks} daily={data.daily} prevRank={prevRank}
-                          prevComplete={prevComplete} familyOf={familyOf} />
-            </div>
-          )}
-        </aside>
-
+      <div className="chart-body">
         <div className="chart-main">
           <div className="listbar">
             <Seg options={SORTS.map(([v, l]) => [v, l])} value={sort} onChange={setSort} size="sm" label="정렬" />
@@ -542,6 +524,21 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
             </>
           )}
         </div>
+
+        <aside className="chart-aside">
+          {(isMonth || (sel?.y && sel.m == null)) && (
+            <button className="gp-link" onClick={() => go('season', { year: sel.y })}>
+              <span>{isMonth
+                ? `${sel.m}월 그랑프리${liveMonth ? ' · 진행 중' : ''}`
+                : `${sel.y} 시즌`}</span>
+              <b>스탠딩</b>
+            </button>
+          )}
+          {!error && !loading && rows.length > 0 && (
+            <Highlights rows={rows} ranks={ranks} daily={data.daily} prevRank={prevRank}
+                        prevComplete={prevComplete} familyOf={familyOf} />
+          )}
+        </aside>
       </div>
     </section>
   );

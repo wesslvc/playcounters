@@ -350,3 +350,96 @@ const TOWER_FIRST = 1200;
 const TOWER_STEP = 1500;
 /** How long a story card with the tower stays: the whole season, then two seconds on the final table. */
 export const towerDur = (rounds) => (rounds > 1 ? TOWER_FIRST + TOWER_STEP * (rounds - 2) + 900 + 2000 : 3000);
+
+/**
+ * Animated Earth globe with scrolling world-map silhouettes and an airplane
+ * orbiting the Earth's circumference, scaled to total listening minutes
+ * (900 km/h cruise speed vs 40,075 km Earth circumference).
+ */
+export function GlobeFlight({ minutes }) {
+  const mins = Math.max(0, Number(minutes ?? 0));
+  const km = Math.round(mins * 15);
+  const laps = mins / 2671.67;
+  const lapText = laps >= 10 ? laps.toFixed(1) : laps >= 1 ? laps.toFixed(1) : laps.toFixed(2);
+  // One full orbit every ~5.5s (faster if more laps, clamped for smooth feel)
+  const speed = Math.max(3.6, Math.min(7, 6.2 - Math.min(laps, 10) * 0.22));
+
+  return (
+    <div className="gf">
+      <svg className="gf-svg" viewBox="0 0 260 210" role="img" aria-label={`지구 ${lapText}바퀴 비행`}>
+        <defs>
+          <radialGradient id="gf-ocean" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stopColor="#3B6EF6" stopOpacity="0.92" />
+            <stop offset="55%" stopColor="#1B3278" stopOpacity="0.96" />
+            <stop offset="100%" stopColor="#0C1430" stopOpacity="1" />
+          </radialGradient>
+          <radialGradient id="gf-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="62%" stopColor="#6D8DFF" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#6D8DFF" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="gf-trail-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.85" />
+          </linearGradient>
+          <clipPath id="gf-clip">
+            <circle cx="130" cy="105" r="66" />
+          </clipPath>
+        </defs>
+
+        {/* Soft atmospheric halo */}
+        <circle cx="130" cy="105" r="88" fill="url(#gf-glow)" />
+
+        {/* Earth sphere */}
+        <circle cx="130" cy="105" r="66" fill="url(#gf-ocean)" stroke="rgba(255,255,255,.22)" strokeWidth="1" />
+
+        {/* Scrolling world-map silhouettes clipped inside the globe */}
+        <g clipPath="url(#gf-clip)">
+          <g className="gf-map">
+            {[0, 180].map((dx) => (
+              <g key={dx} transform={`translate(${dx}, 0)`} fill="rgba(167, 224, 255, 0.34)">
+                {/* North & South America */}
+                <path d="M55,62 C66,58 76,65 74,77 C71,86 62,90 58,97 C53,93 48,84 50,73 Z" />
+                <path d="M68,105 C77,104 83,115 79,130 C76,142 68,150 63,144 C61,132 62,115 68,105 Z" />
+                {/* Eurasia + Korea/Japan */}
+                <path d="M104,58 C124,52 152,55 166,68 C173,77 167,90 156,94 C146,97 136,92 126,95 C114,96 104,88 101,76 Z" />
+                <ellipse cx="170" cy="83" rx="3.2" ry="6" transform="rotate(14 170 83)" />
+                {/* Africa */}
+                <path d="M108,97 C120,94 132,102 131,116 C129,131 121,143 114,141 C107,136 103,114 108,97 Z" />
+                {/* Australia */}
+                <path d="M158,125 C168,122 178,128 176,138 C173,145 162,146 156,139 Z" />
+              </g>
+            ))}
+          </g>
+          {/* Subtle latitude/longitude grid */}
+          <ellipse cx="130" cy="105" rx="66" ry="24" fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="0.8" />
+          <ellipse cx="130" cy="105" rx="66" ry="48" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="0.8" />
+          <ellipse cx="130" cy="105" rx="30" ry="66" fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="0.8" />
+          {/* Specular highlight */}
+          <circle cx="108" cy="82" r="28" fill="rgba(255,255,255,.08)" />
+        </g>
+
+        {/* Flight orbit track */}
+        <circle cx="130" cy="105" r="84" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="1.2" strokeDasharray="4 5" />
+
+        {/* Orbiting airplane + glowing contrail arc */}
+        <g className="gf-orbit" style={{ animationDuration: `${speed.toFixed(2)}s` }}>
+          {/* Glowing contrail arc behind the plane */}
+          <path d="M 46 105 A 84 84 0 0 1 130 21" fill="none" stroke="url(#gf-trail-grad)" strokeWidth="2.4" strokeLinecap="round" />
+          {/* Airplane positioned at top of orbit (130, 21), pointing clockwise (right) */}
+          <g transform="translate(130, 21)">
+            <circle r="10" fill="rgba(255,255,255,.14)" />
+            <path
+              d="M9 0 L1 -2.2 L-3 -8.5 L-5.2 -8.5 L-3.2 -2.2 L-7.5 -1.4 L-9.2 -4 L-10.5 -4 L-9.5 0 L-10.5 4 L-9.2 4 L-7.5 1.4 L-3.2 2.2 L-5.2 8.5 L-3 8.5 L1 2.2 Z"
+              fill="#FFFFFF"
+            />
+          </g>
+        </g>
+      </svg>
+
+      <div className="gf-readout">
+        <p className="gf-laps">지구 <b>{lapText}</b><small>바퀴</small></p>
+        <p className="gf-km">비행기(900km/h)로 약 {n(km)}km 비행할 시간</p>
+      </div>
+    </div>
+  );
+}

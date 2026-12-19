@@ -13,7 +13,7 @@ import { Seg, Section, Cover, Stat, Delta, Count, dayLabel } from './ui';
 import { shareCard } from './share';
 import YearReplay from './YearReplay';
 import Stories, { useStoryView, SK, SH, SSub } from './Stories';
-import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower, towerDur, CoverStrip } from './ReplayExtras';
+import { platformStats, PlatformShare, PlatformTrail, platformLine, Tower, towerDur, CoverStrip, GlobeFlight } from './ReplayExtras';
 import { Mark, MARKS } from './Sources';
 
 const KST = 9 * 3600e3;
@@ -320,33 +320,31 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
         <SH small>석 달 동안 흐른<br />{n(Math.round(qMin / 60))}시간의 기록</SH>
         <SSub>하루 평균 {Math.round(qMin / Math.max(1, s.span))}분 · 곡당 평균 {qRepeat}회 반복</SSub>
         <div className="st-fill">
-          <div className="recap-facts">
-            <div className="recap-fact">
-              <span className="rf-tag">비행</span>
-              <div><b>서울 ↔ 도쿄 {n(qFlights)}회</b><span>비행 내내 멈추지 않을 시간</span></div>
-            </div>
-            <div className="recap-fact">
-              <span className="rf-tag">영화</span>
-              <div><b>장편 영화 {n(qMovies)}편</b><span>2시간 장편 영화 기준</span></div>
-            </div>
-            {s.busiest && (
-              <div className="recap-fact">
-                <span className="rf-tag">최다</span>
-                <div><b>가장 많이 들은 날 · {n(s.busiest.plays)}회</b><span>{dayLabel(s.busiest.day)}</span></div>
-              </div>
-            )}
-          </div>
+          <GlobeFlight minutes={qMin} />
+        </div>
+        <div className="st-stats">
+          <div><b>영화 {n(qMovies)}편</b><span>2시간 장편 영화 기준</span></div>
+          <div><b>{s.busiest ? `${n(s.busiest.plays)}회` : `${s.days}일`}</b><span>{s.busiest ? `최다일 · ${dayLabel(s.busiest.day)}` : '들은 날'}</span></div>
         </div>
       </>
     ),
   });
 
-  // Cohesive Thematic Acts so every card matches the exact song playing
+  // Tight distinct-per-scene matching: every card matches its song & avoids repeating one song
   const L = (...xs) => xs.flat().filter((x) => x?.track).map((t) => ({ artist: t.artist, track: t.track }));
-  const topTrackSong = no1 ? { artist: no1.artist, track: no1.track } : null;
-  const artistSong = music.artist ?? L(byArtist(a1).slice(0, 4))[0] ?? topTrackSong;
-  const raceSong = music.tower ?? music.months ?? topTrackSong;
-  const newSong = music.new ?? (data.debuts.top[0] ? { artist: data.debuts.top[0].artist, track: data.debuts.top[0].track } : null) ?? topTrackSong;
+  const usedQ = new Set();
+  const qId = (x) => (x ? `${(x.artist_key ?? x.artist ?? '').toLowerCase()}\u0000${(x.track_key ?? x.track ?? '').toLowerCase()}` : '');
+  const pickQ = (...cands) => {
+    const flat = cands.flat().filter((x) => x?.track);
+    const chosen = flat.find((x) => !usedQ.has(qId(x))) ?? flat[0] ?? no1;
+    if (chosen) usedQ.add(qId(chosen));
+    return chosen ? { artist: chosen.artist, track: chosen.track } : null;
+  };
+  const topTrackSong = pickQ(no1);
+  const artistSong = pickQ(byArtist(a1).slice(0, 6), artists.slice(1, 4).flatMap((a) => byArtist(a).slice(0, 1)));
+  const albumSong = pickQ(data.albums.slice(0, 3).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album)));
+  const raceSong = pickQ(standing.slice(0, 5), [...data.months].reverse().map((m) => m.top));
+  const newSong = pickQ(data.debuts.top);
 
   const Q_ACTS = {
     intro:    { chapter: '이번 분기의 노래', act: 'q-top',    song: topTrackSong, songs: L(no1, tracks.slice(1, 5)) },
@@ -355,7 +353,7 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
     songs:    { chapter: '이번 분기의 노래', act: 'q-top',    song: topTrackSong, songs: L(tracks.slice(0, 5)) },
     artist:   { chapter: '아티스트 · 앨범',  act: 'q-artist', song: artistSong,   songs: L(artistSong, byArtist(a1).slice(0, 6)) },
     artists:  { chapter: '아티스트 · 앨범',  act: 'q-artist', song: artistSong,   songs: L(artistSong, artists.slice(0, 6).flatMap((a) => byArtist(a).slice(0, 1))) },
-    albums:   { chapter: '아티스트 · 앨범',  act: 'q-artist', song: artistSong,   songs: L(artistSong, data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))) },
+    albums:   { chapter: '아티스트 · 앨범',  act: 'q-album',  song: albumSong,    songs: L(albumSong, data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))) },
     months:   { chapter: '월간 그랑프리',    act: 'q-race',   song: raceSong,     songs: L(raceSong, [...data.months].reverse().map((m) => m.top)) },
     tower:    { chapter: '월간 그랑프리',    act: 'q-race',   song: raceSong,     songs: L(raceSong, standing.slice(0, 8)) },
     platform: { chapter: '월간 그랑프리',    act: 'q-race',   keep: true },

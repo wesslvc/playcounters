@@ -175,51 +175,75 @@ export default function App({ initialTab = 'chart' }) {
 
   const syncedAt = me?.user?.last_synced_at;
   const calibrated = Boolean(me?.calibrated);
+  const conn = me?.connections;
   const shared = { source: src, mode, estimate: estimate && calibrated, calendar, version, onSelect: setDetail, go, onRadio: (pin) => { setRadioPin(pin); go('radio'); } };
 
   return (
     <div className="app">
       <header className="top">
-        <div className="top-row">
-          <Logo />
-          <div className="top-side">
-            <button
-              className="sync" onClick={() => refresh()} disabled={syncing}
-              title={syncedAt ? new Date(syncedAt).toLocaleString('ko-KR') : undefined}
-            >
-              <i data-on={syncing || undefined} aria-hidden="true" />
-              {syncing ? '갱신 중' : syncMsg ?? (syncedAt ? ago(syncedAt) : '갱신')}
-            </button>
-            <div className="menu-wrap">
-              {menu && <button className="scrim" aria-hidden="true" tabIndex={-1} onClick={() => setMenu(false)} />}
-              <button className="icon-btn" aria-label="메뉴" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
-                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></svg>
+        <div className="top-in">
+          <div className="top-row">
+            <a className="logo-link" href="/" onClick={(e) => { e.preventDefault(); go('chart'); }}>
+              <Logo />
+            </a>
+            <nav className="tabs tabs-desktop" aria-label="보기">
+              {TABS.map(([k, label, path]) => (
+                <a
+                  key={k} href={path} aria-current={tab === k ? 'page' : undefined}
+                  onClick={(e) => { e.preventDefault(); go(k); }}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+            <div className="top-side">
+              <button
+                className="sync" onClick={() => refresh()} disabled={syncing}
+                title={syncedAt ? new Date(syncedAt).toLocaleString('ko-KR') : undefined}
+              >
+                <i data-on={syncing || undefined} aria-hidden="true" />
+                {syncing ? '갱신 중' : syncMsg ?? (syncedAt ? ago(syncedAt) : '갱신')}
               </button>
-              {menu && (
-                <div className="menu right" role="menu">
-                  {me?.user?.display_name && <p className="menu-who">{me.user.display_name}</p>}
-                  <button role="menuitem" onClick={() => { toggleTheme(); setMenu(false); }}>
-                    {theme === 'dark' ? '라이트 모드' : '다크 모드'}
-                  </button>
-                  <a role="menuitem" href="/import">기록 가져오기</a>
-                  <a role="menuitem" href="/apple">Apple Music 실시간</a>
-                  <a role="menuitem" href="/listenbrainz">ListenBrainz 연결</a>
-                  <a role="menuitem" href="/api/auth/logout" className="danger">로그아웃</a>
-                </div>
-              )}
+              <a className={`connect-chip${conn?.appleExpired ? ' warn' : ''}`} href="/connect" title="서비스 연동 관리">
+                <span className={`conn-dot${conn?.apple || conn?.spotify ? ' on' : ''}${conn?.appleExpired ? ' warn' : ''}`} />
+                연동
+              </a>
+              <button className="icon-btn theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? '라이트 모드' : '다크 모드'} title={theme === 'dark' ? '라이트 모드' : '다크 모드'}>
+                {theme === 'dark'
+                  ? <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                  : <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.2 12.6A6 6 0 0 1 7.4 4.8a6.2 6.2 0 1 0 7.8 7.8z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>}
+              </button>
+              <div className="menu-wrap">
+                {menu && <button className="scrim" aria-hidden="true" tabIndex={-1} onClick={() => setMenu(false)} />}
+                <button className="icon-btn" aria-label="메뉴" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></svg>
+                </button>
+                {menu && (
+                  <div className="menu right" role="menu">
+                    {me?.user?.display_name && <p className="menu-who">{me.user.display_name}</p>}
+                    <a role="menuitem" href="/connect">연동 센터 (Apple · Spotify)</a>
+                    <a role="menuitem" href="/import">과거 기록 가져오기</a>
+                    <a role="menuitem" href="/exif">필름곳간 프레임</a>
+                    <button role="menuitem" onClick={() => { toggleTheme(); setMenu(false); }}>
+                      {theme === 'dark' ? '라이트 모드' : '다크 모드'}
+                    </button>
+                    <a role="menuitem" href="/api/auth/logout" className="danger">로그아웃</a>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
+          <nav className="tabs tabs-mobile" aria-label="보기" ref={tabsEl}>
+            {TABS.map(([k, label, path]) => (
+              <a
+                key={k} href={path} aria-current={tab === k ? 'page' : undefined}
+                onClick={(e) => { e.preventDefault(); go(k); }}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
         </div>
-        <nav className="tabs" aria-label="보기" ref={tabsEl}>
-          {TABS.map(([k, label, path]) => (
-            <a
-              key={k} href={path} aria-current={tab === k ? 'page' : undefined}
-              onClick={(e) => { e.preventDefault(); go(k); }}
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
       </header>
 
       {tab !== 'recs' && <div className="filters">
@@ -250,7 +274,16 @@ export default function App({ initialTab = 'chart' }) {
 
       <Detail target={detail} source={src} estimate={estimate && calibrated} onClose={closeDetail} />
 
-      <footer className="foot" />
+      <footer className="foot">
+        <div className="foot-in">
+          <span>playcounters</span>
+          <nav className="foot-links">
+            <a href="/connect">연동 센터</a>
+            <a href="/import">기록 가져오기</a>
+            <a href="/exif">필름곳간</a>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }

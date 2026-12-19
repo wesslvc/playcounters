@@ -313,7 +313,7 @@ function Genres({ rows }) {
 const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
 const local = (at) => new Date(new Date(at).getTime() + KST).toISOString();
 
-export default function YearReplay({ year, source, estimate, version, onSelect, view = 'list', storyHead, onStoryClose }) {
+export default function YearReplay({ year, source, estimate, version, onSelect, view = 'list', storyHead, onStoryClose, onStoryOpen }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [shown, setShown] = useState(10);
@@ -932,10 +932,18 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             <Stat value={n(s.artists)} label="가수" />
             <Stat value={`${s.days}`} label={`들은 날 / ${s.span}일`} />
           </div>
-          <button className="share-btn" onClick={share}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            이미지로 공유
-          </button>
+          <div className="hero-action-row">
+            {onStoryOpen && (
+              <button className="story-launch-btn on-dark" onClick={onStoryOpen}>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l9 5-9 5z" fill="currentColor" /></svg>
+                음악과 함께 스토리 보기
+              </button>
+            )}
+            <button className="share-btn" onClick={share}>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              이미지로 공유
+            </button>
+          </div>
         </div>
       </div>
 

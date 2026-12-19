@@ -113,7 +113,8 @@ function Award({ def, list, covers, onSelect, club, source, estimate }) {
   return (
     <article className={`award${club ? ' club' : ''}`} data-key={def.key}>
       <header>
-        <h3 title={def.note}>{def.title}{def.tag && <span className="award-tag">{def.tag}</span>}</h3>
+        <h3>{def.title}{def.tag && <span className="award-tag">{def.tag}</span>}</h3>
+        {def.note && <p>{def.note}</p>}
       </header>
       {first ? (
         <>
@@ -387,7 +388,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
 export default function Records({ source, estimate, version, calendar, onSelect, onContext }) {
   // one group at a time, the 1000 Club first, rather than one long scroll
   const [group, setGroup] = useState(AWARD_GROUPS[0].key);
-  const [view, setView] = useStoryView('awards');
+  const [view, setView] = useStoryView('awards', 'list');
   useEffect(() => { onContext?.({ view: 'records', label: 'Awards' }); }, [onContext]);
   const [plays, setPlays] = useState(null);
   const [career, setCareer] = useState(null);
@@ -415,29 +416,33 @@ export default function Records({ source, estimate, version, calendar, onSelect,
   if (!records) return <div className="skeleton tall"><i /><i /><i /><i /></div>;
   const me = records.me ?? {};
 
-  const toggle = (
-    <div className="view-toggle">
-      <Seg size="sm" label="보기" options={[['story', '카드'], ['list', '목록']]} value={view} onChange={setView} />
-    </div>
-  );
   if (view === 'story') {
     return (
       <section className="view records">
-        {toggle}
         <AwardStories records={records} covers={covers} onSelect={onSelect} onClose={() => setView('list')} />
       </section>
     );
   }
 
+  const activeGroup = AWARD_GROUPS.find((g) => g.key === group);
+
   return (
     <section className="view records">
-      {toggle}
-      <div className="hero">
-        <p className="hero-k">{me.first_day ? `${dayLabel(me.first_day)}부터` : ''}</p>
-        <h1 className="hero-t">Awards</h1>
-        <div className="stats">
-          <Stat value={Number(me.plays ?? 0).toLocaleString()} label="재생" />
-          <Stat value={Number(me.tracks ?? 0).toLocaleString()} label="곡" />
+      <div className="awards-hero">
+        <div className="awards-hero-top">
+          <div>
+            <p className="awards-eyebrow">{me.first_day ? `${dayLabel(me.first_day)}부터 지금까지` : 'HALL OF FAME'}</p>
+            <h1 className="awards-title">Awards</h1>
+            <p className="awards-sub">깨지지 않은 나만의 명예의 전당과 부문별 최고 기록</p>
+          </div>
+          <button className="story-launch-btn on-dark" onClick={() => setView('story')}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l9 5-9 5z" fill="currentColor" /></svg>
+            스토리 카드로 보기
+          </button>
+        </div>
+        <div className="stats on-dark">
+          <Stat value={Number(me.plays ?? 0).toLocaleString()} label="총 재생" />
+          <Stat value={Number(me.tracks ?? 0).toLocaleString()} label="들은 곡" />
           <Stat value={me.listening_streak ? `${me.listening_streak.value}일` : '—'} label="최장 연속 청취"
                 sub={me.listening_streak ? `${dayLabel(me.listening_streak.to)}까지` : null} />
           <Stat value={me.busiest_day ? `${me.busiest_day.value}회` : '—'} label="하루 최다"
@@ -445,33 +450,39 @@ export default function Records({ source, estimate, version, calendar, onSelect,
         </div>
       </div>
 
-      <ListenCalendar calendar={calendar} source={source} estimate={estimate} onSelect={onSelect} />
-      <ListenClock source={source} estimate={estimate} onSelect={onSelect} />
-
-      <nav className="jump" aria-label="부문">
+      <nav className="jump awards-jump" aria-label="부문">
         {AWARD_GROUPS.map((g) => (
           <button key={g.key} className="chip" aria-pressed={group === g.key} onClick={() => setGroup(g.key)}>
             {g.title}
           </button>
         ))}
+        <button className="chip" aria-pressed={group === 'patterns'} onClick={() => setGroup('patterns')}>
+          청취 패턴
+        </button>
       </nav>
 
-      {AWARD_GROUPS.filter((g) => g.key === group).map((g) => (
-        <div key={g.key} className="award-group">
-          {g.items.filter((def) => def.banner).map((def) => (
+      {group === 'patterns' ? (
+        <div className="patterns-grid">
+          <ListenCalendar calendar={calendar} source={source} estimate={estimate} onSelect={onSelect} />
+          <ListenClock source={source} estimate={estimate} onSelect={onSelect} />
+        </div>
+      ) : activeGroup && (
+        <div key={activeGroup.key} className="award-group">
+          {activeGroup.sub && <p className="award-group-sub">{activeGroup.sub}</p>}
+          {activeGroup.items.filter((def) => def.banner).map((def) => (
             <ClubBanner key={def.key} def={def} list={records[def.key]} covers={covers} onSelect={onSelect} />
           ))}
-          {g.items.filter((def) => def.roster).map((def) => (
+          {activeGroup.items.filter((def) => def.roster).map((def) => (
             <ClubRoster key={def.key} def={def} list={records[def.key]} covers={covers} onSelect={onSelect} />
           ))}
           <div className="awards">
-            {g.items.filter((def) => !def.banner && !def.roster).map((def) => (
+            {activeGroup.items.filter((def) => !def.banner && !def.roster).map((def) => (
               <Award key={def.key} def={def} list={records[def.key]} covers={covers} onSelect={onSelect}
-                     club={g.key === 'club'} source={source} estimate={estimate} />
+                     club={activeGroup.key === 'club'} source={source} estimate={estimate} />
             ))}
           </div>
         </div>
-      ))}
+      )}
     </section>
   );
 }

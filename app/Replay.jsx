@@ -433,23 +433,27 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
 
   return (
     <section className="view replay">
-      <div className="quarters" role="tablist" aria-label="분기">
-        {tabs.map((x) => (
-          <button key={`${x.y}-${x.q}`} role="tab" aria-selected={pick?.y === x.y && pick?.q === x.q}
-                  className={x.q ? undefined : 'yr-tab'} onClick={() => setPick(x)}>
-            <b>{x.q ? `${x.y} Q${x.q}` : `${x.y} Replay`}</b>
-            <span>{x.q ? (isLive(x) ? '진행 중' : Q_MONTHS[x.q]) : '연말결산'}</span>
+      <div className="replay-toolbar">
+        <div className="quarters" role="tablist" aria-label="분기">
+          {tabs.map((x) => (
+            <button key={`${x.y}-${x.q}`} role="tab" aria-selected={pick?.y === x.y && pick?.q === x.q}
+                    className={x.q ? undefined : 'yr-tab'} onClick={() => setPick(x)}>
+              <b>{x.q ? `${x.y} Q${x.q}` : `${x.y} Replay`}</b>
+              <span>{x.q ? (isLive(x) ? '진행 중' : Q_MONTHS[x.q]) : '연말결산'}</span>
+            </button>
+          ))}
+        </div>
+        <div className="view-toggle">
+          <button className="story-launch-btn" onClick={() => setView('story')}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l9 5-9 5z" fill="currentColor" /></svg>
+            스토리로 감상
           </button>
-        ))}
-      </div>
-
-      <div className="view-toggle">
-        <Seg size="sm" label="보기" options={[['story', '카드'], ['list', '목록']]} value={view} onChange={setView} />
+        </div>
       </div>
 
       {pick && !pick.q && (
         <YearReplay year={pick.y} source={source} estimate={estimate} version={version} onSelect={onSelect} view={view}
-                    storyHead={periodHead} onStoryClose={closeStory} />
+                    storyHead={periodHead} onStoryClose={closeStory} onStoryOpen={() => setView('story')} />
       )}
 
       {pick?.q > 0 && view === 'story' && (data ? (
@@ -462,47 +466,55 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
 
       {pick?.q > 0 && data && view === 'list' && (
         <>
-          <div className="replay-hero">
-            <span className="replay-bg" style={heroImg ? { backgroundImage: `url(${heroImg})` } : undefined} aria-hidden="true" />
-            <div className="replay-in">
-              <p className="replay-k">Replay · {data.year}년 {Q_MONTHS[data.q]}{data.live ? ' · 진행 중' : ''}</p>
-              <h1>{data.year}<span> Q{data.q}</span></h1>
-              <p className="replay-big">
-                <b><Count value={Math.round(s.minutes / 60)} /></b>시간
-              </p>
-              <div className="stats on-dark">
-                <Stat value={s.plays.toLocaleString()} label="재생" />
-                <Stat value={s.tracks.toLocaleString()} label="곡" />
-                <Stat value={s.artists?.toLocaleString() ?? '—'} label="가수" />
-                <Stat value={`${s.days}`} label={`들은 날 / ${s.span}일`} />
+          <div className="replay-bento">
+            <div className="replay-hero">
+              <span className="replay-bg" style={heroImg ? { backgroundImage: `url(${heroImg})` } : undefined} aria-hidden="true" />
+              <div className="replay-in">
+                <p className="replay-k">Replay · {data.year}년 {Q_MONTHS[data.q]}{data.live ? ' · 진행 중' : ''}</p>
+                <h1>{data.year}<span> Q{data.q}</span></h1>
+                <p className="replay-big">
+                  <b><Count value={Math.round(s.minutes / 60)} /></b>시간
+                </p>
+                <div className="stats on-dark">
+                  <Stat value={s.plays.toLocaleString()} label="재생" />
+                  <Stat value={s.tracks.toLocaleString()} label="곡" />
+                  <Stat value={s.artists?.toLocaleString() ?? '—'} label="가수" />
+                  <Stat value={`${s.days}`} label={`들은 날 / ${s.span}일`} />
+                </div>
+                <div className="hero-action-row">
+                  <button className="story-launch-btn on-dark" onClick={() => setView('story')}>
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l9 5-9 5z" fill="currentColor" /></svg>
+                    음악과 함께 스토리 보기
+                  </button>
+                  <button className="share-btn" onClick={() => shareCard({
+                    kicker: `Replay · ${data.year} Q${data.q}`,
+                    title: no1?.track ?? `${data.year} Q${data.q}`,
+                    sub: no1 ? `이번 분기의 노래 · ${artistLine(no1)}` : null,
+                    image: heroImg,
+                    stats: [[`${Math.round(s.minutes / 60).toLocaleString()}`, '시간'], [s.plays.toLocaleString(), '재생'], [s.tracks.toLocaleString(), '곡']],
+                    list: tracks.slice(0, 5).map((t, i) => ({ rank: i + 1, title: t.track, sub: t.artist, value: `${Number(t.plays).toLocaleString()}회`, image: coverOf(songCovers, 'tracks', t) })),
+                    foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
+                  }, `replay-${data.year}-q${data.q}`)}>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    이미지로 공유
+                  </button>
+                </div>
               </div>
-              <button className="share-btn" onClick={() => shareCard({
-                kicker: `Replay · ${data.year} Q${data.q}`,
-                title: no1?.track ?? `${data.year} Q${data.q}`,
-                sub: no1 ? `이번 분기의 노래 · ${artistLine(no1)}` : null,
-                image: heroImg,
-                stats: [[`${Math.round(s.minutes / 60).toLocaleString()}`, '시간'], [s.plays.toLocaleString(), '재생'], [s.tracks.toLocaleString(), '곡']],
-                list: tracks.slice(0, 5).map((t, i) => ({ rank: i + 1, title: t.track, sub: t.artist, value: `${Number(t.plays).toLocaleString()}회`, image: coverOf(songCovers, 'tracks', t) })),
-                foot: `${data.year}년 ${Q_MONTHS[data.q]} 재생 기록`,
-              }, `replay-${data.year}-q${data.q}`)}>
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                이미지로 공유
-              </button>
             </div>
-          </div>
 
-          {no1 && (
-            <button className="replay-no1 spot" onClick={() => onSelect(target(no1))}>
-              {heroImg && <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${heroImg})` }} />}
-              <Cover src={heroImg} size={168} />
-              <span>
-                <em>이번 분기의 노래</em>
-                <b>{no1.track}</b>
-                <span>{artistLine(no1)}</span>
-                <i>{Number(no1.plays).toLocaleString()}회 · {no1.days}일</i>
-              </span>
-            </button>
-          )}
+            {no1 && (
+              <button className="replay-no1 spot" onClick={() => onSelect(target(no1))}>
+                {heroImg && <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${heroImg})` }} />}
+                <Cover src={heroImg} size={168} />
+                <span>
+                  <em>이번 분기의 노래</em>
+                  <b>{no1.track}</b>
+                  <span>{artistLine(no1)}</span>
+                  <i>{Number(no1.plays).toLocaleString()}회 · {no1.days}일</i>
+                </span>
+              </button>
+            )}
+          </div>
 
           <Section title="Top Songs" />
           <Export tracks={tracks} name={`Replay ${data.year} Q${data.q}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} />
@@ -538,10 +550,20 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
                     {i === 0 && coverOf(artistCovers, 'artists', a) && (
                       <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${coverOf(artistCovers, 'artists', a)})` }} />
                     )}
-                    <Cover src={coverOf(artistCovers, 'artists', a)} size={i === 0 ? 132 : 76} round />
+                    <Cover src={coverOf(artistCovers, 'artists', a)} size={i === 0 ? 124 : 76} round />
                     <span className="artist-rk">{i + 1}</span>
-                    <b>{a.artist}</b>
-                    <span>{Number(a.plays).toLocaleString()}회</span>
+                    {i === 0 ? (
+                      <div className="artist-first-info">
+                        <em className="artist-first-k">이번 분기의 가수</em>
+                        <b>{a.artist}</b>
+                        <span>{Number(a.plays).toLocaleString()}회</span>
+                      </div>
+                    ) : (
+                      <>
+                        <b>{a.artist}</b>
+                        <span>{Number(a.plays).toLocaleString()}회</span>
+                      </>
+                    )}
                   </button>
                 ))}
               </div>

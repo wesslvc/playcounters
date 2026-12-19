@@ -20,9 +20,14 @@ CREATE TABLE IF NOT EXISTS users (
   apple_state         TEXT,
   apple_error         TEXT,
   google_id           TEXT,
-  google_email        TEXT
+  google_email        TEXT,
+  scrobble_token      TEXT,
+  ytm_cookie          TEXT,
+  ytm_state           TEXT,
+  ytm_error           TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_idx ON users (google_id) WHERE google_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_scrobble_token ON users (scrobble_token);
 
 -- ---------- plays ----------
 CREATE TABLE IF NOT EXISTS plays (

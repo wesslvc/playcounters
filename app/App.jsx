@@ -212,8 +212,8 @@ export default function App({ initialTab = 'chart' }) {
                 <i data-on={syncing || undefined} aria-hidden="true" />
                 {syncing ? '갱신 중' : syncMsg ?? (syncedAt ? ago(syncedAt) : '갱신')}
               </button>
-              <a className={`connect-link${conn?.appleExpired ? ' warn' : ''}`} href="/connect" title="서비스 연동 관리">
-                {conn?.appleExpired ? '연동 만료' : '연동'}
+              <a className={`connect-link${conn?.appleExpired || conn?.ytmExpired ? ' warn' : ''}`} href="/connect" title="서비스 연동 관리">
+                {conn?.appleExpired || conn?.ytmExpired ? '연동 만료' : '연동'}
               </a>
               <button className="icon-btn theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? '라이트 모드' : '다크 모드'} title={theme === 'dark' ? '라이트 모드' : '다크 모드'}>
                 {theme === 'dark'

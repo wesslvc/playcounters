@@ -1,24 +1,24 @@
 import { NextResponse } from 'next/server';
 import { db, currentUserId, sessionCookie } from '@/lib/db';
-import { tokenUser } from '@/lib/listenbrainz';
+import { resolveListenbrainzUser } from '@/lib/listenbrainz';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Connect a ListenBrainz account. The token only proves whose account it is;
- * it is not kept. Signed in already: the account's listens join this user's
- * plays. Not signed in: a ListenBrainz-only user, spotify_id "listenbrainz:<name>".
+ * Connect a ListenBrainz account by either username or user token.
+ * Signed in already: the account's listens join this user's plays.
+ * Not signed in: a ListenBrainz-only user, spotify_id "listenbrainz:<name>".
  */
 export async function POST(req) {
   const { token } = await req.json().catch(() => ({}));
-  if (!token || typeof token !== 'string') return NextResponse.json({ error: '토큰을 넣어 주세요.' }, { status: 400 });
+  if (!token || typeof token !== 'string') return NextResponse.json({ error: 'ListenBrainz 아이디 또는 토큰을 입력해 주세요.' }, { status: 400 });
   let name;
   try {
-    name = await tokenUser(token.trim());
+    name = await resolveListenbrainzUser(token.trim());
   } catch {
-    return NextResponse.json({ error: 'ListenBrainz에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.' }, { status: 502 });
+    return NextResponse.json({ error: 'ListenBrainz에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }, { status: 502 });
   }
-  if (!name) return NextResponse.json({ error: '토큰이 맞지 않아요. 설정 페이지에서 다시 복사해 주세요.' }, { status: 400 });
+  if (!name) return NextResponse.json({ error: 'ListenBrainz 아이디 또는 토큰을 찾을 수 없어요. 다시 확인해 주세요.' }, { status: 400 });
 
   const me = currentUserId();
   if (me) {

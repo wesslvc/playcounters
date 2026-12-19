@@ -2474,6 +2474,17 @@ form.panel .btn + .btn { margin-left:8px }
   padding:1px 5px; border-radius:5px; background:var(--sunk); font-size:12px;
   font-family:ui-monospace,SFMono-Regular,monospace; color:var(--ink);
 }
+.copy-grid { display:flex; flex-direction:column; gap:12px }
+.copy-row > span { display:block; font-size:12px; font-weight:650; color:var(--ink-2); margin-bottom:5px }
+.copy-box {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:8px 10px 8px 12px; border-radius:11px; background:var(--bg); border:1px solid var(--line);
+}
+.copy-box code {
+  font-size:12.5px; font-family:ui-monospace,SFMono-Regular,monospace; color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
+.copy-box .pill { flex:none; height:28px; padding:0 10px; font-size:12px }
 
 .rf-tag {
   flex:none; min-width:44px; text-align:center; padding:5px 8px; border-radius:8px;

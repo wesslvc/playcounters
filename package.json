@@ -5,13 +5,23 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && wrangler dev",
+    "cf:deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 execute playcounters-db --local --file=./d1/schema.sql",
+    "db:migrate:remote": "wrangler d1 execute playcounters-db --remote --file=./d1/schema.sql",
+    "db:export-sql": "node scripts/build-d1-seed.mjs",
+    "db:seed:local": "node scripts/import-d1.mjs --local",
+    "db:seed:remote": "node scripts/import-d1.mjs --remote"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.0",
-    "@vercel/functions": "^1.5.0",
     "next": "14.2.35",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "1.15.1",
+    "wrangler": "^4.70.0"
   }
 }

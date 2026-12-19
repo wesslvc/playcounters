@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "playcounters",
+  "main": "worker.js",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "playcounters"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "playcounters.seorisae.com",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "playcounters-db",
+      "database_id": "61be6bc2-5b6c-4949-87b0-762ea0729aa6"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *",
+      "*/20 * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

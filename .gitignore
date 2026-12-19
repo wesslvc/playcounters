@@ -1,5 +1,10 @@
-node_modules
-.next
-.env
-.env.local
+node_modules/
+.next/
+.open-next/
+.wrangler/
+.env*.local
+.dev.vars
+d1/seed/
+.DS_Store
 .vercel
+.env*

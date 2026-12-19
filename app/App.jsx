@@ -212,9 +212,8 @@ export default function App({ initialTab = 'chart' }) {
                 <i data-on={syncing || undefined} aria-hidden="true" />
                 {syncing ? '갱신 중' : syncMsg ?? (syncedAt ? ago(syncedAt) : '갱신')}
               </button>
-              <a className={`connect-chip${conn?.appleExpired ? ' warn' : ''}`} href="/connect" title="서비스 연동 관리">
-                <span className={`conn-dot${conn?.apple || conn?.spotify ? ' on' : ''}${conn?.appleExpired ? ' warn' : ''}`} />
-                연동
+              <a className={`connect-link${conn?.appleExpired ? ' warn' : ''}`} href="/connect" title="서비스 연동 관리">
+                {conn?.appleExpired ? '연동 만료' : '연동'}
               </a>
               <button className="icon-btn theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? '라이트 모드' : '다크 모드'} title={theme === 'dark' ? '라이트 모드' : '다크 모드'}>
                 {theme === 'dark'
@@ -229,7 +228,7 @@ export default function App({ initialTab = 'chart' }) {
                 {menu && (
                   <div className="menu right" role="menu">
                     {me?.user?.display_name && <p className="menu-who">{me.user.display_name}</p>}
-                    <a role="menuitem" href="/connect">연동 센터 (Apple · Spotify)</a>
+                    <a role="menuitem" href="/connect">연동 설정</a>
                     <a role="menuitem" href="/import">과거 기록 가져오기</a>
                     <a role="menuitem" href="/exif">필름곳간 프레임</a>
                     <button role="menuitem" onClick={() => { toggleTheme(); setMenu(false); }}>

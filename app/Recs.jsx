@@ -110,7 +110,9 @@ export default function Recs() {
         <p className="radio-sub">들었던 곡을 상자에 담으면, 그 결을 따라 안 들어본 곡을 골라 줘요</p>
       </div>
 
-      <div className="rec-box">
+      <div className="recs-board">
+        <div className="recs-controls">
+          <div className="rec-box">
         <div className="rec-search">
           <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setFocus(true); }} placeholder="곡이나 가수 이름 일부" aria-label="들었던 곡 찾기"
                  onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
@@ -184,39 +186,48 @@ export default function Recs() {
           </div>
         )}
 
-        <div className="rec-go-row">
-          <Seg size="sm" label="곡 수" options={[[5, '5곡'], [10, '10곡'], [20, '20곡']]} value={count} onChange={setCount} />
-          <button className="btn" onClick={ask} disabled={!seeds.length || busy}>{busy ? '고르는 중…' : '추천 받기'}</button>
+            <div className="rec-go-row">
+              <Seg size="sm" label="곡 수" options={[[5, '5곡'], [10, '10곡'], [20, '20곡']]} value={count} onChange={setCount} />
+              <button className="btn" onClick={ask} disabled={!seeds.length || busy}>{busy ? '고르는 중…' : '추천 받기'}</button>
+            </div>
+          </div>
+        </div>
+
+        <div className="recs-results">
+          {busy && !res?.items?.length ? (
+            <ol className="ranks rec-list" aria-busy="true">
+              {[0, 1, 2, 3, 4].map((i) => <li key={i} className="rec-ghost"><span /><span /></li>)}
+            </ol>
+          ) : res?.error && !res.items?.length ? (
+            <p className="note rec-note">{res.error}</p>
+          ) : res?.items?.length > 0 ? (
+            <>
+              <Section title="추천곡" sub={`${res.items.length}곡 · 누르면 Spotify에서 열려요`} />
+              <ol className="ranks rec-list" data-busy={busy || undefined}>
+                {res.items.map((x) => (
+                  <li key={x.id}>
+                    <a className="row rec" href={x.url} target="_blank" rel="noreferrer">
+                      <Cover src={x.image} size={52} />
+                      <span className="nm">
+                        <b>{x.title}</b>
+                        <span>{x.artist}</span>
+                        {x.reason && <span className="rec-why">{x.because ? <em>{x.because}처럼 · </em> : null}{x.reason}</span>}
+                      </span>
+                      <span className="rec-go" aria-hidden="true">↗</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+              <SaveRecs key={res.items.map((x) => x.id).join(',')} items={res.items} seeds={seeds} />
+            </>
+          ) : (
+            <div className="recs-placeholder">
+              <b>추천 결과가 여기에 표시됩니다</b>
+              <p>왼쪽 상자에 마음에 드는 곡을 1~10곡 담고 &lsquo;추천 받기&rsquo;를 눌러보세요. 이미 들어본 곡은 제외하고 분위기가 이어지는 새 곡을 찾아드립니다.</p>
+            </div>
+          )}
         </div>
       </div>
-
-      {busy && !res?.items?.length ? (
-        <ol className="ranks rec-list" aria-busy="true">
-          {[0, 1, 2].map((i) => <li key={i} className="rec-ghost"><span /><span /></li>)}
-        </ol>
-      ) : res?.error && !res.items?.length ? (
-        <p className="note rec-note">{res.error}</p>
-      ) : res?.items?.length > 0 && (
-        <>
-          <Section title="추천곡" sub={`${res.items.length}곡 · 누르면 Spotify에서 열려요`} />
-          <ol className="ranks rec-list" data-busy={busy || undefined}>
-            {res.items.map((x) => (
-              <li key={x.id}>
-                <a className="row rec" href={x.url} target="_blank" rel="noreferrer">
-                  <Cover src={x.image} size={52} />
-                  <span className="nm">
-                    <b>{x.title}</b>
-                    <span>{x.artist}</span>
-                    {x.reason && <span className="rec-why">{x.because ? <em>{x.because}처럼 · </em> : null}{x.reason}</span>}
-                  </span>
-                  <span className="rec-go" aria-hidden="true">↗</span>
-                </a>
-              </li>
-            ))}
-          </ol>
-          <SaveRecs key={res.items.map((x) => x.id).join(',')} items={res.items} seeds={seeds} />
-        </>
-      )}
     </div>
   );
 }

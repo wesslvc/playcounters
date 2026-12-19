@@ -218,89 +218,95 @@ function Analysis({ id, mine, source, estimate, onSelect, onBack }) {
         <Stat value={`${s.over300}곡`} label="300회 넘게 들은 곡" sub={s.over500 ? `500회 이상 ${s.over500}곡` : `통산 ${s.plays.toLocaleString()}회`} />
       </div>
 
-      <Section title="곡 상태" sub="최근 30일·7일 재생으로 나눴어요" />
-      <div className="pl-split">
-        <Donut parts={parts} unit="곡" label="곡" focus={focus} onFocus={setFocus} onPick={setView} />
-        <Legend parts={parts} unit="곡" focus={focus} onFocus={setFocus} picked={current} onPick={setView} />
-      </div>
-      <p className="pl-sub">{STATUS.find(([k]) => k === current)?.[2]}</p>
-      <ol className="ranks">
-        {(lists[current] ?? []).slice(0, 30).map((t, i) => (
-          current === 'asleep'
-            ? <SongRow key={t.track + t.artist} n={i + 1} t={t} value={daysAgo(t.last_at)} unit="일째" note={`통산 ${t.plays}회`} onSelect={onSelect} />
-            : current === 'never'
-              ? <SongRow key={t.track + t.artist} n={i + 1} t={t} value="–" unit="" note={t.added_at ? `${ymd(t.added_at)} 추가` : null} onSelect={onSelect} />
-              : current === 'rising' || current === 'fading'
-                ? <SongRow key={t.track + t.artist} n={i + 1} t={t} value={t.plays7} unit="회/7일" note={`그 전 3주 ${t.plays30 - t.plays7}회`} onSelect={onSelect} />
-                : <SongRow key={t.track + t.artist} n={i + 1} t={t} value={t.plays30} unit="회/30일" note={`통산 ${t.plays}회`} onSelect={onSelect} />
-        ))}
-      </ol>
-
-      <Section title="이 플리의 MVP" />
-      <div className="pl-picks">
-        <Pick label="통산 최다" t={mvp.allTime} value={`${mvp.allTime?.plays.toLocaleString()}회`} onSelect={onSelect} />
-        <Pick label="이번 달 최다" t={mvp.month?.plays30 ? mvp.month : null} value={`30일 ${mvp.month?.plays30}회`} onSelect={onSelect} />
-        <Pick label="넣은 뒤 최다" t={mvp.sinceAdded} value={`넣고 나서 ${mvp.sinceAdded?.sinceAdded}회`} onSelect={onSelect} />
-      </div>
-
-      <Section
-        title="넣은 뒤"
-        sub={firstMet != null ? `${firstMet}%는 이 플리에 넣으면서 처음 들은 곡 · 나머지는 원래 알던 곡` : '플리에 넣은 뒤의 재생'}
-      />
-      {added.settled > 0 && (
-        <p className="pl-line">
-          넣은 지 2주 넘은 {added.settled}곡 중 <b>{added.untouchedCount}곡</b>은 넣고 나서 한 번도 안 들었어요
-        </p>
-      )}
-      {added.untouched.length > 0 && (
-        <ol className="ranks">
-          {added.untouched.map((t, i) => (
-            <SongRow key={t.track + t.artist} n={i + 1} t={t} value={daysAgo(t.added_at)} unit="일 전 추가" note={t.plays ? `그 전에 ${t.plays}회` : '들은 적 없음'} onSelect={onSelect} />
-          ))}
-        </ol>
-      )}
-
-      {races.songs.length > 0 && (
-        <>
-          <Section title="그랑프리 기록" sub={`월간 그랑프리 우승곡 ${races.winners}곡 · 포디움에 오른 곡 ${races.podiumSongs}곡`} />
+      <div className="pl-board">
+        <div className="pl-board-main">
+          <Section title="곡 상태" sub="최근 30일·7일 재생으로 나눴어요" />
+          <div className="pl-split">
+            <Donut parts={parts} unit="곡" label="곡" focus={focus} onFocus={setFocus} onPick={setView} />
+            <Legend parts={parts} unit="곡" focus={focus} onFocus={setFocus} picked={current} onPick={setView} />
+          </div>
+          <p className="pl-sub">{STATUS.find(([k]) => k === current)?.[2]}</p>
           <ol className="ranks">
-            {races.songs.map((c, i) => (
-              <li key={`${c.artist_key}-${c.track_key}`}>
-                <button className="row" onClick={() => onSelect(target(c))}>
-                  <span className="rk">{i + 1}</span>
-                  <Cover src={c.image} size={44} />
-                  <span className="nm"><b>{c.track}</b><span>{c.artist} · 포디움 {c.podiums}회 · {c.points}pt</span></span>
-                  <span className="val">{c.wins}<small>승</small></span>
-                </button>
+            {(lists[current] ?? []).slice(0, 30).map((t, i) => (
+              current === 'asleep'
+                ? <SongRow key={t.track + t.artist} n={i + 1} t={t} value={daysAgo(t.last_at)} unit="일째" note={`통산 ${t.plays}회`} onSelect={onSelect} />
+                : current === 'never'
+                  ? <SongRow key={t.track + t.artist} n={i + 1} t={t} value="–" unit="" note={t.added_at ? `${ymd(t.added_at)} 추가` : null} onSelect={onSelect} />
+                  : current === 'rising' || current === 'fading'
+                    ? <SongRow key={t.track + t.artist} n={i + 1} t={t} value={t.plays7} unit="회/7일" note={`그 전 3주 ${t.plays30 - t.plays7}회`} onSelect={onSelect} />
+                    : <SongRow key={t.track + t.artist} n={i + 1} t={t} value={t.plays30} unit="회/30일" note={`통산 ${t.plays}회`} onSelect={onSelect} />
+            ))}
+          </ol>
+
+          <Section
+            title="넣은 뒤"
+            sub={firstMet != null ? `${firstMet}%는 이 플리에 넣으면서 처음 들은 곡 · 나머지는 원래 알던 곡` : '플리에 넣은 뒤의 재생'}
+          />
+          {added.settled > 0 && (
+            <p className="pl-line">
+              넣은 지 2주 넘은 {added.settled}곡 중 <b>{added.untouchedCount}곡</b>은 넣고 나서 한 번도 안 들었어요
+            </p>
+          )}
+          {added.untouched.length > 0 && (
+            <ol className="ranks">
+              {added.untouched.map((t, i) => (
+                <SongRow key={t.track + t.artist} n={i + 1} t={t} value={daysAgo(t.added_at)} unit="일 전 추가" note={t.plays ? `그 전에 ${t.plays}회` : '들은 적 없음'} onSelect={onSelect} />
+              ))}
+            </ol>
+          )}
+        </div>
+
+        <aside className="pl-board-side">
+          <Section title="이 플리의 MVP" />
+          <div className="pl-picks">
+            <Pick label="통산 최다" t={mvp.allTime} value={`${mvp.allTime?.plays.toLocaleString()}회`} onSelect={onSelect} />
+            <Pick label="이번 달 최다" t={mvp.month?.plays30 ? mvp.month : null} value={`30일 ${mvp.month?.plays30}회`} onSelect={onSelect} />
+            <Pick label="넣은 뒤 최다" t={mvp.sinceAdded} value={`넣고 나서 ${mvp.sinceAdded?.sinceAdded}회`} onSelect={onSelect} />
+          </div>
+
+          {races.songs.length > 0 && (
+            <>
+              <Section title="그랑프리 기록" sub={`월간 그랑프리 우승곡 ${races.winners}곡 · 포디움에 오른 곡 ${races.podiumSongs}곡`} />
+              <ol className="ranks">
+                {races.songs.map((c, i) => (
+                  <li key={`${c.artist_key}-${c.track_key}`}>
+                    <button className="row" onClick={() => onSelect(target(c))}>
+                      <span className="rk">{i + 1}</span>
+                      <Cover src={c.image} size={44} />
+                      <span className="nm"><b>{c.track}</b><span>{c.artist} · 포디움 {c.podiums}회 · {c.points}pt</span></span>
+                      <span className="val">{c.wins}<small>승</small></span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+
+          <Section title="구성" sub={famLine ? `${famLine} (상위 가수 ${songsIn}곡 기준)` : '가수별 곡 수 · 장르를 불러오는 중이에요'} />
+          {gParts.length > 0 && (
+            <div className="pl-split">
+              <Donut parts={gParts} unit="곡" label="곡" focus={gFocus} onFocus={setGFocus} />
+              <Legend parts={gParts} unit="곡" focus={gFocus} onFocus={setGFocus} />
+            </div>
+          )}
+          <ol className="pl-artists">
+            {artists.map((a) => (
+              <li key={a.artist}>
+                <span className="pl-an">{a.artist}</span>
+                <span className="pl-ab"><i style={{ width: `${(a.songs / maxSongs) * 100}%`, background: artistColor(a.artist) }} /></span>
+                <span className="pl-av">{a.songs}곡<small>{a.plays30 ? ` · 30일 ${a.plays30}회` : ''}</small></span>
               </li>
             ))}
           </ol>
-        </>
-      )}
 
-      <Section title="구성" sub={famLine ? `${famLine} (상위 가수 ${songsIn}곡 기준)` : '가수별 곡 수 · 장르를 불러오는 중이에요'} />
-      {gParts.length > 0 && (
-        <div className="pl-split">
-          <Donut parts={gParts} unit="곡" label="곡" focus={gFocus} onFocus={setGFocus} />
-          <Legend parts={gParts} unit="곡" focus={gFocus} onFocus={setGFocus} />
-        </div>
-      )}
-      <ol className="pl-artists">
-        {artists.map((a) => (
-          <li key={a.artist}>
-            <span className="pl-an">{a.artist}</span>
-            <span className="pl-ab"><i style={{ width: `${(a.songs / maxSongs) * 100}%`, background: artistColor(a.artist) }} /></span>
-            <span className="pl-av">{a.songs}곡<small>{a.plays30 ? ` · 30일 ${a.plays30}회` : ''}</small></span>
-          </li>
-        ))}
-      </ol>
-
-      {months.length > 1 && (
-        <>
-          <Section title="추가 시기" sub="달마다 넣은 곡 수" />
-          <Months months={months} />
-        </>
-      )}
+          {months.length > 1 && (
+            <>
+              <Section title="추가 시기" sub="달마다 넣은 곡 수" />
+              <Months months={months} />
+            </>
+          )}
+        </aside>
+      </div>
     </>
   );
 }

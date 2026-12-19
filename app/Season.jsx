@@ -53,12 +53,12 @@ function StandingsHead({ label }) {
 function StandingsRow({ rank, name, sub, points, wins, podiums, pointsFinishes, finishes, fill, wash, share, cover, round, onOpen }) {
   return (
     <li
-      className="season-row wash" data-leader={rank === 1 || undefined} style={wash}
+      className="season-row wash" data-leader={rank === 1 || undefined} data-tier={rank <= 3 ? rank : undefined} style={wash}
       role="button" tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
     >
-      <div className="pos">{rank}</div>
+      <div className="pos" data-tier={rank <= 3 ? rank : undefined}>{rank}</div>
       <div className="nm3">
         <Cover src={cover} size={36} round={round} />
         <span>
@@ -329,60 +329,64 @@ function LiveRace({ m, round, allTime, mode, source, estimate, drivers, construc
         <span className="live-round">ROUND {round}</span>
         <b>{moLabel(m, allTime)} 그랑프리</b>
       </div>
-      <ol className="live-top">
-        {top.map((t) => (
-          <li key={normRowKey(t)} className="wash" style={washStyle(t)}>
-            <span className="live-pos">{t.rank}</span>
-            <span className="live-nm">
-              <b>{t.track ?? t.artist}</b>
-              {t.track && <span>{artistLine(t)}</span>}
-            </span>
-            <span className="live-plays">{Number(t.plays).toLocaleString()}회</span>
-          </li>
-        ))}
-      </ol>
-      <div className="live-foot">
-        <span>잠정</span>
-        <button className="linkish" onClick={() => setOpen((v) => !v)}>
-          {open ? '접기' : '전체 순위'}
-        </button>
-      </div>
-      {open && (
-        <GrandPrixResult year={m.year} month={m.month} mode={mode} source={source} estimate={estimate} live />
-      )}
-
-      <div className="proj">
-        <div className="proj-top">
-          <b>이대로 끝나면</b>
-        </div>
-        {projected.constructors && (
-          <div className="f1-tabs" role="tablist">
-            <button role="tab" aria-selected={activeKind === 'drivers'} onClick={() => setKind('drivers')}>드라이버</button>
-            <button role="tab" aria-selected={activeKind === 'constructors'} onClick={() => setKind('constructors')}>컨스트럭터</button>
+      <div className="live-grid">
+        <div className="live-col">
+          <ol className="live-top">
+            {top.map((t) => (
+              <li key={normRowKey(t)} className="wash" style={washStyle(t)}>
+                <span className="live-pos">{t.rank}</span>
+                <span className="live-nm">
+                  <b>{t.track ?? t.artist}</b>
+                  {t.track && <span>{artistLine(t)}</span>}
+                </span>
+                <span className="live-plays">{Number(t.plays).toLocaleString()}회</span>
+              </li>
+            ))}
+          </ol>
+          <div className="live-foot">
+            <span>잠정 순위 · 월말 확정 시 포인트 반영</span>
+            <button className="linkish" onClick={() => setOpen((v) => !v)}>
+              {open ? '접기' : '전체 순위'}
+            </button>
           </div>
-        )}
-        <ol className="proj-list">
-          {rows.slice(0, 10).map((r) => (
-            <li key={r.key} className="wash" style={washStyle(r)}>
-              <span className="proj-pos">{r.pos}</span>
-              <Move from={r.prevPos} to={r.pos} />
-              <span className="proj-nm">
-                <b>{r.track ?? r.artist}</b>
-                {r.track && <span>{artistLine(r)}</span>}
-              </span>
-              <span className="proj-pts">
-                {r.points.toLocaleString()}
-                {r.gained > 0 && <em>+{r.gained}</em>}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {settles && (
-          <p className="proj-settle">
-            <b>{rows[0].track ?? rows[0].artist}</b>, 이대로 끝나면 {activeKind === 'constructors' ? '컨스트럭터' : '드라이버'} 챔피언 확정
-            <span>{after ? `남은 ${after}라운드 최대 ${perRound * after}pt < ${gap}pt 차` : '마지막 라운드'}</span>
-          </p>
-        )}
+          {open && (
+            <GrandPrixResult year={m.year} month={m.month} mode={mode} source={source} estimate={estimate} live />
+          )}
+        </div>
+
+        <div className="proj">
+          <div className="proj-top">
+            <b>이대로 끝나면</b>
+            {projected.constructors && (
+              <div className="f1-tabs compact" role="tablist">
+                <button role="tab" aria-selected={activeKind === 'drivers'} onClick={() => setKind('drivers')}>드라이버</button>
+                <button role="tab" aria-selected={activeKind === 'constructors'} onClick={() => setKind('constructors')}>컨스트럭터</button>
+              </div>
+            )}
+          </div>
+          <ol className="proj-list">
+            {rows.slice(0, 5).map((r) => (
+              <li key={r.key} className="wash" style={washStyle(r)}>
+                <span className="proj-pos">{r.pos}</span>
+                <Move from={r.prevPos} to={r.pos} />
+                <span className="proj-nm">
+                  <b>{r.track ?? r.artist}</b>
+                  {r.track && <span>{artistLine(r)}</span>}
+                </span>
+                <span className="proj-pts">
+                  {r.points.toLocaleString()}
+                  {r.gained > 0 && <em>+{r.gained}</em>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {settles && (
+            <p className="proj-settle">
+              <b>{rows[0].track ?? rows[0].artist}</b>, 이대로 끝나면 {activeKind === 'constructors' ? '컨스트럭터' : '드라이버'} 챔피언 확정
+              <span>{after ? `남은 ${after}라운드 최대 ${perRound * after}pt < ${gap}pt 차` : '마지막 라운드'}</span>
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -878,123 +882,150 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
       )}
 
       {racesRun > 0 && (
-        <>
-          <SectionHead title="시즌 차트" >
-            <div className="chart-controls">
-              <Seg size="sm" options={[['points', '포인트'], ['position', '순위']]} value={chartView} onChange={setChartView} />
-              <Seg size="sm" options={[[5, 'TOP 5'], [10, 'TOP 10']]} value={chartN} onChange={setChartN} />
-            </div>
-          </SectionHead>
-          {chartData.constructorSeries && (
-            <div className="f1-tabs" role="tablist">
-              <button role="tab" aria-selected={activeKind === 'drivers'} onClick={() => setChartKind('drivers')}>드라이버</button>
-              <button role="tab" aria-selected={activeKind === 'constructors'} onClick={() => setChartKind('constructors')}>컨스트럭터</button>
-            </div>
-          )}
-          <div className="chart-card">
-            <SeasonChart labels={chartData.labels} series={activeSeries} view={chartView} />
-            <ol className="chart-key">
-              {activeSeries.map((s, i) => (
-                <li key={s.key} data-lead={i === 0 || undefined}><i style={{ background: s.color }} />{s.label}</li>
-              ))}
-            </ol>
-          </div>
-
-          <SectionHead title="드라이버 스탠딩" />
-          <ol className="season-list">
-            <StandingsHead label={label} />
-            {drivers.slice(0, driverShown).map((d, i) => {
-              const key = normRowKey(d);
-              return (
-                <StandingsRow
-                  key={key} rank={i + 1}
-                  name={d.track ?? d.artist} sub={d.track ? artistLine(d) : null}
-                  points={d.points} wins={d.wins} podiums={d.podiums}
-                  pointsFinishes={d.pointsFinishes} finishes={d.finishes}
-                  fill={fillStyle(d)} wash={washStyle(d)} share={d.points / (drivers[0].points || 1)}
-                  cover={coverOf(driverCovers, mode, d)} round={mode === 'artists'}
-                  onOpen={() => open(d)}
-                />
-              );
-            })}
-          </ol>
-          {drivers.length > driverShown && (
-            <div className="more">
-              <button className="btn ghost" onClick={() => setDriverShown((n) => n + STANDINGS_PAGE * 2)}>
-                더 보기 · {drivers.length - driverShown}
-              </button>
-            </div>
-          )}
-
-          {constructors && (
-            <>
-              <SectionHead title="컨스트럭터 스탠딩" />
-              <ol className="season-list">
-                <StandingsHead label="가수" />
-                {constructors.slice(0, constructorShown).map((c, i) => (
-                  <StandingsRow
-                    key={c.artist_key} rank={i + 1}
-                    name={c.artist} sub={null}
-                    points={c.points} wins={c.wins} podiums={c.podiums}
-                    pointsFinishes={c.pointsFinishes} finishes={c.finishes}
-                    fill={{ background: artistColor(c.artist) }} wash={{ '--wash': artistColor(c.artist) }}
-                    share={c.points / (constructors[0].points || 1)}
-                    cover={coverOf(teamCovers, 'artists', c)} round
-                    onOpen={() => open(c)}
-                  />
+        <div className="season-board">
+          <div className="season-main">
+            <div className="season-panel">
+              <div className="season-panel-head">
+                <div>
+                  <h2>시즌 텔레메트리</h2>
+                  <p>라운드별 {chartView === 'points' ? '누적 포인트' : '순위'} 흐름</p>
+                </div>
+                <div className="chart-controls">
+                  <Seg size="sm" options={[['points', '포인트'], ['position', '순위']]} value={chartView} onChange={setChartView} />
+                  <Seg size="sm" options={[[5, 'TOP 5'], [10, 'TOP 10']]} value={chartN} onChange={setChartN} />
+                </div>
+              </div>
+              {chartData.constructorSeries && (
+                <div className="f1-tabs" role="tablist">
+                  <button role="tab" aria-selected={activeKind === 'drivers'} onClick={() => setChartKind('drivers')}>드라이버</button>
+                  <button role="tab" aria-selected={activeKind === 'constructors'} onClick={() => setChartKind('constructors')}>컨스트럭터</button>
+                </div>
+              )}
+              <SeasonChart labels={chartData.labels} series={activeSeries} view={chartView} />
+              <ol className="chart-key">
+                {activeSeries.map((s, i) => (
+                  <li key={s.key} data-lead={i === 0 || undefined}><i style={{ background: s.color }} />{s.label}</li>
                 ))}
               </ol>
-              {constructors.length > constructorShown && (
+            </div>
+
+            <div className="season-panel">
+              <div className="season-panel-head">
+                <div>
+                  <h2>드라이버 스탠딩</h2>
+                  <p>{drivers.length}개 {label} 포인트 집계</p>
+                </div>
+              </div>
+              <ol className="season-list">
+                <StandingsHead label={label} />
+                {drivers.slice(0, driverShown).map((d, i) => {
+                  const key = normRowKey(d);
+                  return (
+                    <StandingsRow
+                      key={key} rank={i + 1}
+                      name={d.track ?? d.artist} sub={d.track ? artistLine(d) : null}
+                      points={d.points} wins={d.wins} podiums={d.podiums}
+                      pointsFinishes={d.pointsFinishes} finishes={d.finishes}
+                      fill={fillStyle(d)} wash={washStyle(d)} share={d.points / (drivers[0].points || 1)}
+                      cover={coverOf(driverCovers, mode, d)} round={mode === 'artists'}
+                      onOpen={() => open(d)}
+                    />
+                  );
+                })}
+              </ol>
+              {drivers.length > driverShown && (
                 <div className="more">
-                  <button className="btn ghost" onClick={() => setConstructorShown((n) => n + STANDINGS_PAGE * 2)}>
-                    더 보기 · {constructors.length - constructorShown}
+                  <button className="btn ghost" onClick={() => setDriverShown((n) => n + STANDINGS_PAGE * 2)}>
+                    더 보기 · {drivers.length - driverShown}
                   </button>
                 </div>
               )}
-            </>
-          )}
+            </div>
 
-          <SectionHead title="레이스 결과" />
-          <ol className="gp-cal">
-            <li className="gp-cols" aria-hidden="true">
-              <span>라운드</span><span>그랑프리</span><span>우승</span><span>재생</span><span />
-            </li>
-            {results.map((m) => {
-              const winner = m.top.find((t) => t.rank === 1) ?? m.top[0];
-              const key = `${m.year}-${m.month}`;
-              const open = openGP === key;
-              const toggle = () => setOpenGP((k) => (k === key ? null : key));
-              return (
-                <Fragment key={key}>
-                  <li
-                    className="gp-cal-row wash" style={washStyle(winner)} role="button" tabIndex={0} aria-expanded={open}
-                    onClick={toggle}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
-                  >
-                    <span className="gp-rd"><Chequered />R{m.round}</span>
-                    <span className="gp-mo">{moLabel(m, allTime)}</span>
-                    <span className="gp-nm">
-                      <Cover src={coverOf(winnerCovers, mode, winner)} size={36} round={mode === 'artists'} />
-                      <span>
-                        <b>{winner.track ?? winner.artist}</b>
-                        {winner.track && <span>{artistLine(winner)}</span>}
-                      </span>
-                    </span>
-                    <span className="gp-pt">{Number(winner.plays).toLocaleString()}회</span>
-                    <span className="chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
-                  </li>
-                  {open && (
-                    <li className="gp-history-wrap">
-                      <GrandPrixResult
-                        year={m.year} month={m.month} mode={mode} source={source} estimate={estimate} onRadio={onRadio}
-                      />
-                    </li>
-                  )}
-                </Fragment>
-              );
-            })}
-          </ol>
-        </>
+            {constructors && (
+              <div className="season-panel">
+                <div className="season-panel-head">
+                  <div>
+                    <h2>컨스트럭터 스탠딩</h2>
+                    <p>{constructors.length}팀 합산 포인트</p>
+                  </div>
+                </div>
+                <ol className="season-list">
+                  <StandingsHead label="가수" />
+                  {constructors.slice(0, constructorShown).map((c, i) => (
+                    <StandingsRow
+                      key={c.artist_key} rank={i + 1}
+                      name={c.artist} sub={null}
+                      points={c.points} wins={c.wins} podiums={c.podiums}
+                      pointsFinishes={c.pointsFinishes} finishes={c.finishes}
+                      fill={{ background: artistColor(c.artist) }} wash={{ '--wash': artistColor(c.artist) }}
+                      share={c.points / (constructors[0].points || 1)}
+                      cover={coverOf(teamCovers, 'artists', c)} round
+                      onOpen={() => open(c)}
+                    />
+                  ))}
+                </ol>
+                {constructors.length > constructorShown && (
+                  <div className="more">
+                    <button className="btn ghost" onClick={() => setConstructorShown((n) => n + STANDINGS_PAGE * 2)}>
+                      더 보기 · {constructors.length - constructorShown}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <aside className="season-side">
+            <div className="season-panel season-cal-panel">
+              <div className="season-panel-head">
+                <div>
+                  <h2>그랑프리 결과</h2>
+                  <p>라운드를 눌러 포디움과 선두 변화를 확인하세요</p>
+                </div>
+              </div>
+              <ol className="gp-cal">
+                <li className="gp-cols" aria-hidden="true">
+                  <span>라운드</span><span>그랑프리</span><span>우승</span><span>재생</span><span />
+                </li>
+                {results.map((m) => {
+                  const winner = m.top.find((t) => t.rank === 1) ?? m.top[0];
+                  const key = `${m.year}-${m.month}`;
+                  const isOpen = openGP === key;
+                  const toggle = () => setOpenGP((k) => (k === key ? null : key));
+                  return (
+                    <Fragment key={key}>
+                      <li
+                        className="gp-cal-row wash" style={washStyle(winner)} role="button" tabIndex={0} aria-expanded={isOpen}
+                        onClick={toggle}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
+                      >
+                        <span className="gp-rd"><Chequered />R{m.round}</span>
+                        <span className="gp-mo">{moLabel(m, allTime)}</span>
+                        <span className="gp-nm">
+                          <Cover src={coverOf(winnerCovers, mode, winner)} size={36} round={mode === 'artists'} />
+                          <span>
+                            <b>{winner.track ?? winner.artist}</b>
+                            {winner.track && <span>{artistLine(winner)}</span>}
+                          </span>
+                        </span>
+                        <span className="gp-pt">{Number(winner.plays).toLocaleString()}회</span>
+                        <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                      </li>
+                      {isOpen && (
+                        <li className="gp-history-wrap">
+                          <GrandPrixResult
+                            year={m.year} month={m.month} mode={mode} source={source} estimate={estimate} onRadio={onRadio}
+                          />
+                        </li>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </ol>
+            </div>
+          </aside>
+        </div>
       )}
     </div>
   );

@@ -31,16 +31,21 @@ export default function Championship({ source, mode, estimate, calendar, version
 
   return (
     <section className="view season-view">
-      <div className="hero">
-        <p className="hero-k">챔피언십</p>
-        <h1 className="hero-t">{allTime ? '역대 통산' : year ? `${year} 시즌` : '시즌'}</h1>
-        <div className="picks">
-          <button className="chip" aria-pressed={allTime} onClick={() => setAllTime(true)}>역대 통산</button>
-          <Picker
-            value={allTime ? null : year} label={year ? `${year}년` : '연도'}
-            options={years} onChange={(v) => { setYear(v); setAllTime(false); }}
-            disabled={!years.length}
-          />
+      <div className="season-top">
+        <div className="season-top-title">
+          <p className="hero-k">챔피언십 · F1 포인트제</p>
+          <h1 className="hero-t">{allTime ? '역대 통산' : year ? `${year} 시즌` : '시즌'}</h1>
+        </div>
+        <div className="season-top-side">
+          <div className="picks">
+            <button className="chip" aria-pressed={allTime} onClick={() => setAllTime(true)}>역대 통산</button>
+            <Picker
+              value={allTime ? null : year} label={year ? `${year}년` : '연도'}
+              options={years} onChange={(v) => { setYear(v); setAllTime(false); }}
+              disabled={!years.length}
+            />
+          </div>
+          <p className="season-pts-rule">월간 TOP 10 점수 · 25 · 18 · 15 · 12 · 10 · 8 · 6 · 4 · 2 · 1</p>
         </div>
       </div>
 

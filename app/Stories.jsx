@@ -24,9 +24,9 @@ function fetchPreview(song) {
 }
 
 const VOL = 0.88;
-const XFADE_S = 1.25;
-const END_XFADE_S = 1.8;
-const MAX_PLAY_S = 18.5;
+const XFADE_S = 1.55;
+const END_XFADE_S = 2.0;
+const MAX_PLAY_S = 26.5;
 
 const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
@@ -350,8 +350,8 @@ function useStorySound(slides, at, open) {
 
   // Card-to-song matching:
   // - Exact cards (the featured song is directly displayed on screen) always play their exact song.
-  // - Non-exact cards stay continuous ONLY within the same short Act (max 2 cards) and never
-  //   overstay across acts. Moving to a new Act crossfades to an unplayed, card-relevant song.
+  // - Non-exact cards stay continuous within the same 3–4 card Act so the mood flows naturally
+  //   without jarring jumps, then crossfade cleanly into the next Act's mood-matched song.
   const slide = slides[at];
   useEffect(() => {
     if (!open || !on || blocked || !slide) return undefined;
@@ -368,7 +368,7 @@ function useStorySound(slides, at, open) {
           slidesOnSong.current += 1;
           return undefined;
         }
-      } else if ((sameAct || slide.keep) && slidesOnSong.current < 2) {
+      } else if ((sameAct || slide.keep) && slidesOnSong.current < 4) {
         slidesOnSong.current += 1;
         return undefined;
       }

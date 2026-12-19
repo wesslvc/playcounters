@@ -1,7 +1,7 @@
 'use client';
 
 import { hiRes } from '@/lib/hires';
-import { songPicker } from '@/lib/storyMusic';
+import { songPicker, pickMoodMatch } from '@/lib/storyMusic';
 import { pointsForRank } from '@/lib/rank';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -335,42 +335,47 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
     ),
   });
 
-  // Anti-repetition 1–2 card pacing: reserve exact #1 song first, avoid duplicates everywhere else
-  // (e.g. #1 Artist uses their 2nd most-played track if their #1 track is already Quarter's #1 Song).
+  // Mood-coherent 3–4 card pacing: 4 smooth chapters across the quarter,
+  // avoiding duplicates (e.g. #1 Artist plays their 2nd top track if #1 was already Quarter's #1 Song).
   const L = (...xs) => xs.flat().filter((x) => x?.track).map((t) => ({ artist: t.artist, track: t.track }));
   const usedQ = new Set();
   const qId = (x) => (x ? `${(x.artist_key ?? x.artist ?? '').toLowerCase()}\u0000${(x.track_key ?? x.track ?? '').toLowerCase()}` : '');
-  const reserveQ = (x) => { if (x?.track) usedQ.add(qId(x)); return x?.track ? { artist: x.artist, track: x.track } : null; };
-  const pickQ = (...cands) => {
-    const flat = cands.flat().filter((x) => x?.track);
-    const chosen = flat.find((x) => !usedQ.has(qId(x))) ?? flat[0] ?? no1;
-    if (chosen) usedQ.add(qId(chosen));
-    return chosen ? { artist: chosen.artist, track: chosen.track } : null;
+  const reserveQ = (x) => { if (x?.track) usedQ.add(qId(x)); return x?.track ? { artist: x.artist, track: x.track, mood: moodOf(x) } : null; };
+  const pickQMood = (prevMood, ...cands) => {
+    const chosen = pickMoodMatch(cands, { used: usedQ, idOf: qId, moodOf, prevMood, window: 6, fallback: no1 });
+    return chosen ? { artist: chosen.artist, track: chosen.track, mood: moodOf(chosen) } : null;
   };
+
   const qNo1 = reserveQ(no1);
-  const qSongs = pickQ(tracks.slice(1, 6));
-  const qIntro = pickQ(tracks.slice(2, 10), tracks.slice(1, 5));
-  const qArtist = pickQ(byArtist(a1), artists.slice(1, 4).flatMap((a) => byArtist(a).slice(0, 2)));
-  const qArtists = pickQ(artists.slice(1, 6).flatMap((a) => byArtist(a).slice(0, 3)), tracks.slice(3, 15));
-  const qAlbum = pickQ(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album)));
-  const qMonths = pickQ([...data.months].reverse().map((m) => m.top), tracks.slice(3, 15));
-  const qRace = pickQ(standing.slice(0, 8), tracks.slice(3, 15));
-  const qNew = pickQ(data.debuts.top);
-  const qOutro = pickQ(tracks.slice(0, 8));
+  const m1 = qNo1?.mood ?? moodOf(no1);
+  const qArtist = pickQMood(
+    m1,
+    byArtist(a1),
+    data.albums.slice(0, 3).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album)),
+    artists.slice(1, 5).flatMap((a) => byArtist(a).slice(0, 2)),
+  );
+  const m2 = qArtist?.mood ?? m1;
+  const qRace = pickQMood(m2, standing.slice(0, 8), [...data.months].reverse().map((m) => m.top), tracks.slice(3, 15));
+  const m3 = qRace?.mood ?? m2;
+  const qClose = pickQMood(m1 ?? m3, data.debuts.top, tracks.slice(0, 8));
 
   const Q_ACTS = {
-    intro:    { chapter: '이번 분기의 노래', act: 'q-intro',   song: qIntro,   songs: L(qIntro, tracks.slice(2, 8)) },
-    scale:    { chapter: '이번 분기의 노래', act: 'q-intro',   song: qIntro,   songs: L(qIntro, tracks.slice(2, 8)) },
-    song:     { chapter: '이번 분기의 노래', act: 'q-no1',     exact: true, song: qNo1, songs: L(no1) },
-    songs:    { chapter: '이번 분기의 노래', act: 'q-songs',   song: qSongs,   songs: L(qSongs, tracks.slice(1, 6)) },
-    artist:   { chapter: '아티스트 · 앨범',  act: 'q-a1',      song: qArtist,  songs: L(qArtist, byArtist(a1)) },
-    artists:  { chapter: '아티스트 · 앨범',  act: 'q-a2',      song: qArtists, songs: L(qArtists, artists.slice(1, 6).flatMap((a) => byArtist(a).slice(0, 2))) },
-    albums:   { chapter: '아티스트 · 앨범',  act: 'q-album',   song: qAlbum,   songs: L(qAlbum, data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))) },
-    months:   { chapter: '월간 그랑프리',    act: 'q-months',  song: qMonths,  songs: L(qMonths, [...data.months].reverse().map((m) => m.top)) },
-    tower:    { chapter: '월간 그랑프리',    act: 'q-race',    song: qRace,    songs: L(qRace, standing.slice(0, 8)) },
-    platform: { chapter: '월간 그랑프리',    act: 'q-race',    song: qRace,    songs: L(qRace, standing.slice(0, 8)) },
-    new:      { chapter: '발견 · 요약',      act: 'q-new',     song: qNew,     songs: L(qNew, data.debuts.top) },
-    outro:    { chapter: '발견 · 요약',      act: 'q-outro',   song: qOutro,   songs: L(qOutro, tracks.slice(0, 8)) },
+    // Act 1 (3 cards): Intro -> Scale -> #1 Song
+    intro:    { chapter: '이번 분기의 노래', act: 'q-top',    song: qNo1,    songs: L(no1, tracks.slice(1, 5)) },
+    scale:    { chapter: '이번 분기의 노래', act: 'q-top',    song: qNo1,    songs: L(no1, tracks.slice(1, 5)) },
+    song:     { chapter: '이번 분기의 노래', act: 'q-top',    exact: true, song: qNo1, songs: L(no1) },
+    // Act 2 (4 cards): Top Songs -> #1 Artist (2nd top song if #1 used) -> Top Artists -> Top Albums
+    songs:    { chapter: '이번 분기의 노래', act: 'q-artist', song: qArtist, songs: L(qArtist, tracks.slice(1, 6)) },
+    artist:   { chapter: '아티스트 · 앨범',  act: 'q-artist', song: qArtist, songs: L(qArtist, byArtist(a1)) },
+    artists:  { chapter: '아티스트 · 앨범',  act: 'q-artist', song: qArtist, songs: L(qArtist, artists.slice(0, 6).flatMap((a) => byArtist(a).slice(0, 2))) },
+    albums:   { chapter: '아티스트 · 앨범',  act: 'q-artist', song: qArtist, songs: L(qArtist, data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))) },
+    // Act 3 (3 cards): Months -> GP Tower -> Platform
+    months:   { chapter: '월간 그랑프리',    act: 'q-race',   song: qRace,   songs: L(qRace, [...data.months].reverse().map((m) => m.top)) },
+    tower:    { chapter: '월간 그랑프리',    act: 'q-race',   song: qRace,   songs: L(qRace, standing.slice(0, 8)) },
+    platform: { chapter: '월간 그랑프리',    act: 'q-race',   song: qRace,   songs: L(qRace, standing.slice(0, 8)) },
+    // Act 4 (2 cards): Discoveries -> Outro
+    new:      { chapter: '발견 · 요약',      act: 'q-close',  song: qClose,  songs: L(qClose, data.debuts.top) },
+    outro:    { chapter: '발견 · 요약',      act: 'q-close',  song: qClose,  songs: L(qClose, tracks.slice(0, 8)) },
   };
 
   const ORDER = ['intro', 'scale', 'song', 'songs', 'artist', 'artists', 'albums', 'months', 'tower', 'platform', 'new', 'outro'];

@@ -306,28 +306,73 @@ function QuarterStories({ data, tracks, artists, songCovers, artistCovers, genre
       </>
     ) },
   ].filter(Boolean);
-  // what each card shows, for the music to match: a song keeps playing while
-  // the cards still show it
+  // Fun Quarter Scale & Focus card
+  const qMin = Number(s.minutes ?? 0);
+  const qFlights = Math.max(1, Math.round(qMin / 140));
+  const qMovies = Math.max(1, Math.round(qMin / 120));
+  const qRepeat = (s.plays / Math.max(1, s.tracks)).toFixed(1);
+  slides.push({
+    key: 'scale',
+    bg: img(no1),
+    node: (
+      <>
+        <SK>이번 분기의 밀도</SK>
+        <SH small>석 달 동안 흐른<br />{n(Math.round(qMin / 60))}시간의 기록</SH>
+        <SSub>하루 평균 {Math.round(qMin / Math.max(1, s.span))}분 · 곡당 평균 {qRepeat}회 반복</SSub>
+        <div className="st-fill">
+          <div className="recap-facts">
+            <div className="recap-fact">
+              <span className="rf-tag">비행</span>
+              <div><b>서울 ↔ 도쿄 {n(qFlights)}회</b><span>비행 내내 멈추지 않을 시간</span></div>
+            </div>
+            <div className="recap-fact">
+              <span className="rf-tag">영화</span>
+              <div><b>장편 영화 {n(qMovies)}편</b><span>2시간 장편 영화 기준</span></div>
+            </div>
+            {s.busiest && (
+              <div className="recap-fact">
+                <span className="rf-tag">최다</span>
+                <div><b>가장 많이 들은 날 · {n(s.busiest.plays)}회</b><span>{dayLabel(s.busiest.day)}</span></div>
+              </div>
+            )}
+          </div>
+        </div>
+      </>
+    ),
+  });
+
+  // Cohesive Thematic Acts so every card matches the exact song playing
   const L = (...xs) => xs.flat().filter((x) => x?.track).map((t) => ({ artist: t.artist, track: t.track }));
-  const shows = {
-    intro: L(no1, tracks.slice(1, 5)),
-    song: L(no1),
-    songs: L(tracks.slice(0, 5)),
-    artist: L(byArtist(a1).slice(0, 8)),
-    artists: L(artists.slice(0, 6).flatMap((a) => byArtist(a).slice(0, 1))),
-    albums: L(data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))),
-    months: L([...data.months].reverse().map((m) => m.top)),
-    tower: L(standing.slice(0, 10)),
-    new: L(data.debuts.top),
-    outro: L(tracks.slice(0, 5)),
+  const topTrackSong = no1 ? { artist: no1.artist, track: no1.track } : null;
+  const artistSong = music.artist ?? L(byArtist(a1).slice(0, 4))[0] ?? topTrackSong;
+  const raceSong = music.tower ?? music.months ?? topTrackSong;
+  const newSong = music.new ?? (data.debuts.top[0] ? { artist: data.debuts.top[0].artist, track: data.debuts.top[0].track } : null) ?? topTrackSong;
+
+  const Q_ACTS = {
+    intro:    { chapter: '이번 분기의 노래', act: 'q-top',    song: topTrackSong, songs: L(no1, tracks.slice(1, 5)) },
+    scale:    { chapter: '이번 분기의 노래', act: 'q-top',    song: topTrackSong, songs: L(no1, tracks.slice(1, 5)) },
+    song:     { chapter: '이번 분기의 노래', act: 'q-top',    song: topTrackSong, songs: L(no1) },
+    songs:    { chapter: '이번 분기의 노래', act: 'q-top',    song: topTrackSong, songs: L(tracks.slice(0, 5)) },
+    artist:   { chapter: '아티스트 · 앨범',  act: 'q-artist', song: artistSong,   songs: L(artistSong, byArtist(a1).slice(0, 6)) },
+    artists:  { chapter: '아티스트 · 앨범',  act: 'q-artist', song: artistSong,   songs: L(artistSong, artists.slice(0, 6).flatMap((a) => byArtist(a).slice(0, 1))) },
+    albums:   { chapter: '아티스트 · 앨범',  act: 'q-artist', song: artistSong,   songs: L(artistSong, data.albums.slice(0, 5).flatMap((al) => tracks.filter((t) => t.artist_key === al.artist_key && t.album === al.album))) },
+    months:   { chapter: '월간 그랑프리',    act: 'q-race',   song: raceSong,     songs: L(raceSong, [...data.months].reverse().map((m) => m.top)) },
+    tower:    { chapter: '월간 그랑프리',    act: 'q-race',   song: raceSong,     songs: L(raceSong, standing.slice(0, 8)) },
+    platform: { chapter: '월간 그랑프리',    act: 'q-race',   keep: true },
+    new:      { chapter: '발견 · 요약',      act: 'q-new',    song: newSong,      songs: L(data.debuts.top) },
+    outro:    { chapter: '발견 · 요약',      act: 'q-outro',  song: topTrackSong, songs: L(tracks.slice(0, 5)) },
   };
-  // in an order where one card's songs carry into the next
-  const ORDER = ['intro', 'song', 'songs', 'months', 'tower', 'artist', 'artists', 'albums', 'platform', 'new', 'outro'];
+
+  const ORDER = ['intro', 'scale', 'song', 'songs', 'artist', 'artists', 'albums', 'months', 'tower', 'platform', 'new', 'outro'];
   slides.sort((x, y) => (ORDER.indexOf(x.key) + 100) % 100 - (ORDER.indexOf(y.key) + 100) % 100);
   for (const sl of slides) {
-    sl.about = ['song', 'tower'].includes(sl.key);
-    if (shows[sl.key]) sl.songs = shows[sl.key];
-    else sl.keep = true;
+    const m = Q_ACTS[sl.key];
+    if (!m) continue;
+    sl.chapter = m.chapter;
+    sl.act = m.act;
+    if (m.keep) sl.keep = true;
+    if (m.song) sl.song = m.song;
+    if (m.songs?.length) sl.songs = m.songs;
   }
   return <Stories slides={slides} label={`Replay ${label}`} head={head} onClose={onClose} />;
 }
@@ -516,129 +561,136 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
             )}
           </div>
 
-          <Section title="Top Songs" />
-          <Export tracks={tracks} name={`Replay ${data.year} Q${data.q}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} />
-          <ol className="ranks">
-            {tracks.slice(0, shown).map((t, i) => {
-              const before = data.prevRank[`${t.artist_key}\u0000${t.track_key}`];
-              const delta = before != null ? before - (i + 1) : prevComplete ? undefined : null;
-              return (
-                <li key={`${t.artist_key}-${t.track_key}`}>
-                  <button className="row" onClick={() => onSelect(target(t))}>
-                    <span className="rk" data-top={i < 3 || undefined}>{i + 1}</span>
-                    <Cover src={coverOf(songCovers, 'tracks', t)} size={44} />
-                    <span className="nm"><b>{t.track}</b><span>{artistLine(t)}</span></span>
-                    <span className="val">{Number(t.plays).toLocaleString()}<small>회</small><Delta value={delta} /></span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          {tracks.length > shown && (
-            <div className="more">
-              <button className="btn ghost" onClick={() => setShown((n) => Math.min(n + 15, 100))}>더 보기</button>
-            </div>
-          )}
-
-          {artists.length > 0 && (
-            <>
-              <Section title="Top Artists" sub={topGenre} />
-              <div className="artist-grid">
-                {artists.slice(0, 10).map((a, i) => (
-                  <button key={a.artist_key} className={i === 0 ? 'artist-tile first spot' : 'artist-tile'}
-                          onClick={() => onSelect(target(a))}>
-                    {i === 0 && coverOf(artistCovers, 'artists', a) && (
-                      <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${coverOf(artistCovers, 'artists', a)})` }} />
-                    )}
-                    <Cover src={coverOf(artistCovers, 'artists', a)} size={i === 0 ? 124 : 76} round />
-                    <span className="artist-rk">{i + 1}</span>
-                    {i === 0 ? (
-                      <div className="artist-first-info">
-                        <em className="artist-first-k">이번 분기의 가수</em>
-                        <b>{a.artist}</b>
-                        <span>{Number(a.plays).toLocaleString()}회</span>
-                      </div>
-                    ) : (
-                      <>
-                        <b>{a.artist}</b>
-                        <span>{Number(a.plays).toLocaleString()}회</span>
-                      </>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {data.albums.length > 0 && (
-            <>
-              <Section title="Top Albums" />
-              <div className="album-row">
-                {data.albums.map((a, i) => (
-                  <div key={`${a.artist_key}-${a.album}`} className="album">
-                    <Cover src={coverOf(songCovers, 'tracks', a)} size={132} />
-                    <span className="album-rk">{i + 1}</span>
-                    <b>{a.album}</b>
-                    <span>{a.artist} · {a.plays.toLocaleString()}회</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          <Section title="Month by Month" />
-          <div className="months3">
-            {data.months.map((m) => (
-              <button key={m.month} className="month-card" disabled={!m.top} onClick={() => m.top && onSelect(target(m.top))}>
-                <span className="month-k">{m.month}월</span>
-                <Cover src={m.top ? coverOf(songCovers, 'tracks', m.top) : null} size={64} />
-                <b>{m.top?.track ?? '—'}</b>
-                <span>{m.top ? `${m.top.artist} · ${Number(m.top.plays).toLocaleString()}회` : '아직 기록 없음'}</span>
-              </button>
-            ))}
-          </div>
-
-          {data.rounds?.tracks?.length > 0 && data.months.filter((m) => m.top).length > 1 && (
-            <>
-              <Section title="분기 그랑프리" sub="달마다 한 라운드 · 포인트 순위" />
-              <Tower races={data.rounds.tracks} rounds={data.months.filter((m) => m.top).map((m) => ({ yr: data.year, mo: m.month }))}
-                     mode="tracks" pic={(r) => coverOf(songCovers, 'tracks', r)} onSelect={onSelect} />
-            </>
-          )}
-          {data.sources?.length > 0 && (() => {
-            const ps = platformStats(data.sources, data.sourceDays);
-            return (
-              <>
-                <Section title="플랫폼" sub={platformLine(ps)} />
-                <div className="yr-taste">
-                  <div className="yr-card"><PlatformShare stats={ps} /></div>
-                  {Object.keys(ps.span).length > 1 && <div className="yr-card"><PlatformTrail stats={ps} /></div>}
-                </div>
-              </>
-            );
-          })()}
-
-          <Section title="Discoveries" />
-          <div className="discover">
-            <div className="discover-big">
-              <Stat value={data.debuts.total.toLocaleString()} label="새로 들은 곡" />
-              <Stat value={data.debuts.artists.toLocaleString()} label="새로 만난 가수" />
-              {s.busiest && <Stat value={`${s.busiest.plays}회`} label="가장 많이 들은 날" sub={dayLabel(s.busiest.day)} />}
-            </div>
-            {data.debuts.top.length > 0 && (
-              <ol className="ranks compact">
-                {data.debuts.top.map((t, i) => (
-                  <li key={`${t.artist_key}-${t.track_key}`}>
-                    <button className="row" onClick={() => onSelect(target(t))}>
-                      <span className="rk">{i + 1}</span>
-                      <Cover src={coverOf(songCovers, 'tracks', t)} size={40} />
-                      <span className="nm"><b>{t.track}</b><span>{t.artist} · {dayLabel(new Date(new Date(t.first_at).getTime() + KST).toISOString())} 처음</span></span>
-                      <span className="val">{Number(t.plays).toLocaleString()}<small>회</small></span>
-                    </button>
-                  </li>
-                ))}
+          <div className="replay-split">
+            <div className="replay-col-main">
+              <Section title="Top Songs" />
+              <Export tracks={tracks} name={`Replay ${data.year} Q${data.q}`} description={`${data.year}년 ${data.q}분기 가장 많이 들은`} />
+              <ol className="ranks">
+                {tracks.slice(0, shown).map((t, i) => {
+                  const before = data.prevRank[`${t.artist_key}\u0000${t.track_key}`];
+                  const delta = before != null ? before - (i + 1) : prevComplete ? undefined : null;
+                  return (
+                    <li key={`${t.artist_key}-${t.track_key}`}>
+                      <button className="row" onClick={() => onSelect(target(t))}>
+                        <span className="rk" data-top={i < 3 || undefined}>{i + 1}</span>
+                        <Cover src={coverOf(songCovers, 'tracks', t)} size={44} />
+                        <span className="nm"><b>{t.track}</b><span>{artistLine(t)}</span></span>
+                        <span className="val">{Number(t.plays).toLocaleString()}<small>회</small><Delta value={delta} /></span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ol>
-            )}
+              {tracks.length > shown && (
+                <div className="more">
+                  <button className="btn ghost" onClick={() => setShown((n) => Math.min(n + 15, 100))}>더 보기</button>
+                </div>
+              )}
+
+              {artists.length > 0 && (
+                <>
+                  <Section title="Top Artists" sub={topGenre} />
+                  <div className="artist-grid">
+                    {artists.slice(0, 10).map((a, i) => (
+                      <button key={a.artist_key} className={i === 0 ? 'artist-tile first spot' : 'artist-tile'}
+                              onClick={() => onSelect(target(a))}>
+                        {i === 0 && coverOf(artistCovers, 'artists', a) && (
+                          <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${coverOf(artistCovers, 'artists', a)})` }} />
+                        )}
+                        <Cover src={coverOf(artistCovers, 'artists', a)} size={i === 0 ? 124 : 76} round />
+                        <span className="artist-rk">{i + 1}</span>
+                        {i === 0 ? (
+                          <div className="artist-first-info">
+                            <em className="artist-first-k">이번 분기의 가수</em>
+                            <b>{a.artist}</b>
+                            <span>{Number(a.plays).toLocaleString()}회</span>
+                          </div>
+                        ) : (
+                          <>
+                            <b>{a.artist}</b>
+                            <span>{Number(a.plays).toLocaleString()}회</span>
+                          </>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {data.albums.length > 0 && (
+                <>
+                  <Section title="Top Albums" />
+                  <div className="album-row">
+                    {data.albums.map((a, i) => (
+                      <div key={`${a.artist_key}-${a.album}`} className="album">
+                        <Cover src={coverOf(songCovers, 'tracks', a)} size={132} />
+                        <span className="album-rk">{i + 1}</span>
+                        <b>{a.album}</b>
+                        <span>{a.artist} · {a.plays.toLocaleString()}회</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <aside className="replay-col-side">
+              <Section title="Month by Month" />
+              <div className="months3">
+                {data.months.map((m) => (
+                  <button key={m.month} className="month-card" disabled={!m.top} onClick={() => m.top && onSelect(target(m.top))}>
+                    <span className="month-k">{m.month}월</span>
+                    <Cover src={m.top ? coverOf(songCovers, 'tracks', m.top) : null} size={64} />
+                    <b>{m.top?.track ?? '—'}</b>
+                    <span>{m.top ? `${m.top.artist} · ${Number(m.top.plays).toLocaleString()}회` : '아직 기록 없음'}</span>
+                  </button>
+                ))}
+              </div>
+
+              {data.rounds?.tracks?.length > 0 && data.months.filter((m) => m.top).length > 1 && (
+                <>
+                  <Section title="분기 그랑프리" sub="달마다 한 라운드 · 포인트 순위" />
+                  <Tower races={data.rounds.tracks} rounds={data.months.filter((m) => m.top).map((m) => ({ yr: data.year, mo: m.month }))}
+                         mode="tracks" pic={(r) => coverOf(songCovers, 'tracks', r)} onSelect={onSelect} />
+                </>
+              )}
+
+              {data.sources?.length > 0 && (() => {
+                const ps = platformStats(data.sources, data.sourceDays);
+                return (
+                  <>
+                    <Section title="플랫폼" sub={platformLine(ps)} />
+                    <div className="yr-taste">
+                      <div className="yr-card"><PlatformShare stats={ps} /></div>
+                      {Object.keys(ps.span).length > 1 && <div className="yr-card"><PlatformTrail stats={ps} /></div>}
+                    </div>
+                  </>
+                );
+              })()}
+
+              <Section title="Discoveries" />
+              <div className="discover">
+                <div className="discover-big">
+                  <Stat value={data.debuts.total.toLocaleString()} label="새로 들은 곡" />
+                  <Stat value={data.debuts.artists.toLocaleString()} label="새로 만난 가수" />
+                  {s.busiest && <Stat value={`${s.busiest.plays}회`} label="가장 많이 들은 날" sub={dayLabel(s.busiest.day)} />}
+                </div>
+                {data.debuts.top.length > 0 && (
+                  <ol className="ranks compact">
+                    {data.debuts.top.map((t, i) => (
+                      <li key={`${t.artist_key}-${t.track_key}`}>
+                        <button className="row" onClick={() => onSelect(target(t))}>
+                          <span className="rk">{i + 1}</span>
+                          <Cover src={coverOf(songCovers, 'tracks', t)} size={40} />
+                          <span className="nm"><b>{t.track}</b><span>{t.artist} · {dayLabel(new Date(new Date(t.first_at).getTime() + KST).toISOString())} 처음</span></span>
+                          <span className="val">{Number(t.plays).toLocaleString()}<small>회</small></span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </aside>
           </div>
         </>
       )}

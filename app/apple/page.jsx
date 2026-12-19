@@ -7,5 +7,5 @@ export const metadata = { title: 'Apple Music 실시간 연동 · playcounters' 
 
 export default async function ApplePage() {
   const state = await loadConnectState();
-  return <ConnectHub {...state} initialTab="apple" />;
+  return <ConnectHub {...state} initialOpen="apple" />;
 }

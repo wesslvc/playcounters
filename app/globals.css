@@ -1962,16 +1962,15 @@ form.panel .btn + .btn { margin-left:8px }
 @keyframes bridge-in { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:none } }
 @media (prefers-reduced-motion: reduce) { .st-bridge span { animation:none } }
 
-/* while the song changes the card waits, dimmed, the next song's name in its place */
-/* one after the other: the old card is gone before the new one shows */
-.story-body.leaving { animation:story-out .24s ease-in both; pointer-events:none }
-.story-body.after { animation-delay:.24s }
-@keyframes story-out { from { opacity:1; transform:none } to { opacity:0; transform:translateY(-8px) } }
-.story-body.veiled { animation:none; opacity:0; transform:translateY(12px) scale(.985) }
-.story-next { position:absolute; inset:58px 22px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; pointer-events:none; animation:bridge-in 1s cubic-bezier(.2,.7,.2,1) both }
-.story-next i { font-style:normal; font-size:22px; opacity:.6 }
-.story-next b { font-size:22px; font-weight:850; letter-spacing:-.02em; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.story-next em { font-style:normal; font-size:14px; opacity:.65 }
+/* Smooth simultaneous directional card transitions — ZERO blank gap between cards */
+.story-body.entering { animation:story-enter-fwd .42s cubic-bezier(.22,1,.36,1) both }
+.story-stage[data-dir="back"] .story-body.entering { animation:story-enter-back .42s cubic-bezier(.22,1,.36,1) both }
+.story-body.leaving { animation:story-leave-fwd .34s cubic-bezier(.4,0,.2,1) both; pointer-events:none }
+.story-stage[data-dir="back"] .story-body.leaving { animation:story-leave-back .34s cubic-bezier(.4,0,.2,1) both }
+@keyframes story-enter-fwd  { from { opacity:0; transform:translate3d(26px,0,0) scale(.985) } to { opacity:1; transform:none } }
+@keyframes story-leave-fwd  { from { opacity:1; transform:none } to { opacity:0; transform:translate3d(-22px,0,0) scale(.975) } }
+@keyframes story-enter-back { from { opacity:0; transform:translate3d(-26px,0,0) scale(.985) } to { opacity:1; transform:none } }
+@keyframes story-leave-back { from { opacity:1; transform:none } to { opacity:0; transform:translate3d(22px,0,0) scale(.975) } }
 
 /* ==========================================================================
    v2 Redesign — Mainstream Visual Polish, Desktop Responsive Layouts,
@@ -2299,4 +2298,189 @@ form.panel .btn + .btn { margin-left:8px }
   .replay-toolbar .quarters { margin:0 -20px; padding:0 20px }
   .replay-toolbar .view-toggle { display:flex; justify-content:flex-end }
   .awards-hero { padding:22px 18px 20px; border-radius:24px }
+}
+
+/* ==========================================================================
+   v3 Polish — True 2-Column PC Workspaces, Desktop Story Theater,
+   and Fun Recap Cards (Scale, Persona, 4 Seasons)
+   ========================================================================== */
+
+/* ---------- New Fun Recap Story Cards ---------- */
+.recap-facts { display:flex; flex-direction:column; gap:12px; margin-top:14px }
+.recap-fact {
+  display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:18px;
+  background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+}
+.rf-ico { font-size:24px; line-height:1; flex:none }
+.recap-fact b { display:block; font-size:17px; font-weight:800; letter-spacing:-.025em }
+.recap-fact span { display:block; font-size:12.5px; color:rgba(255,255,255,.72); margin-top:2px }
+
+.persona-badge {
+  display:inline-flex; align-self:flex-start; margin-top:14px; padding:4px 10px; border-radius:999px;
+  background:linear-gradient(135deg, #857CFF, #FF6B9D); color:#fff;
+  font-size:11px; font-weight:800; letter-spacing:.08em;
+}
+.persona-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+.persona-tags span {
+  padding:8px 13px; border-radius:999px; font-size:13px; font-weight:700;
+  background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.16); color:#fff;
+}
+
+.season-quad { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; flex:1; align-content:center }
+.season-cell {
+  display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:12px;
+  border-radius:18px; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14);
+  color:#fff; text-align:left; min-width:0; transition:background .15s;
+}
+.season-cell:hover { background:rgba(255,255,255,.15) }
+.season-cell .cover { border-radius:10px; margin-bottom:2px }
+.season-cell em { font-style:normal; font-size:11px; font-weight:750; opacity:.72 }
+.season-cell b { font-size:13.5px; font-weight:750; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.season-cell span { font-size:11.5px; opacity:.68; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+
+/* ---------- Desktop Story Theater (Stage + Right Info/Chapter Rail) ---------- */
+.story-theater { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:28px; padding:6px 20px 18px; position:relative; z-index:2 }
+.story-theater .story-wrap { flex:none; height:100%; padding:0 }
+.story-rail { display:none }
+
+@media (min-width:960px) {
+  .story .story-ch { display:none } /* chapters live cleanly in the right theater rail on PC */
+  .story-rail {
+    display:flex; flex-direction:column; gap:14px; width:290px; max-height:min(760px, 100%);
+    flex:none;
+  }
+  .rail-card {
+    padding:18px; border-radius:22px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12);
+    -webkit-backdrop-filter:blur(22px); backdrop-filter:blur(22px); color:#fff;
+  }
+  .rail-k { font-size:10.5px; font-weight:800; letter-spacing:.1em; color:rgba(255,255,255,.55); margin-bottom:12px }
+  .rail-now { display:flex; align-items:center; gap:12px }
+  .rail-now > div { min-width:0 }
+  .rail-now b { display:block; font-size:15px; font-weight:750; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .rail-now span { display:block; font-size:12.5px; color:rgba(255,255,255,.68); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px }
+  .rail-muted { font-size:13px; color:rgba(255,255,255,.55) }
+  .rail-ctrls { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px }
+  .rail-ctrls button {
+    height:30px; padding:0 11px; border-radius:999px; font-size:12px; font-weight:650;
+    background:rgba(255,255,255,.12); color:#fff; transition:background .15s;
+  }
+  .rail-ctrls button:hover { background:rgba(255,255,255,.24) }
+  .rail-chapters ol { display:flex; flex-direction:column; gap:4px }
+  .rail-chapters button {
+    display:flex; align-items:center; gap:10px; width:100%; padding:9px 11px; border-radius:12px;
+    color:rgba(255,255,255,.72); font-size:13.5px; transition:background .15s, color .15s;
+  }
+  .rail-chapters button:hover { background:rgba(255,255,255,.08); color:#fff }
+  .rail-chapters button[aria-current="step"] { background:rgba(255,255,255,.18); color:#fff }
+  .rail-chapters span { font-size:11px; font-weight:800; opacity:.55; font-variant-numeric:tabular-nums }
+  .rail-chapters b { font-weight:650 }
+  .rail-hint { font-size:11.5px; color:rgba(255,255,255,.45); padding:0 6px; line-height:1.5 }
+}
+
+@media (max-width:640px) {
+  .story-theater { padding:0 }
+  .story-theater .story-wrap { width:100% }
+}
+
+/* ---------- True 2-Column PC Dashboard Layouts (No Stretched Mobile Lists!) ---------- */
+.chart-grid { display:flex; flex-direction:column; gap:0 }
+.replay-split { display:flex; flex-direction:column; gap:0 }
+
+@media (min-width:960px) {
+  /* Chart: Structured 2-column workspace (optimal-width list left + sticky summary/controls right) */
+  .chart-grid {
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) 348px;
+    gap:28px;
+    align-items:start;
+    margin-top:20px;
+  }
+  .chart-main { order:1; min-width:0 }
+  .chart-side { order:2; position:sticky; top:82px; display:flex; flex-direction:column; gap:16px }
+  .chart-side-card {
+    padding:22px; border-radius:24px; background:var(--surface); border:1px solid var(--hair);
+    box-shadow:0 1px 2px rgba(17,18,23,.03);
+  }
+  .chart-side .toolbar { padding-top:0 }
+  .chart-side .hero { padding:18px 0 0 }
+  .chart-side .hero-t { font-size:clamp(30px, 2.8vw, 40px); margin:6px 0 20px }
+  .chart-side .stats { grid-template-columns:1fr 1fr; gap:14px 12px }
+  .chart-side .stat { padding:0; border-left:none }
+  .chart-side .stat b { font-size:24px }
+  .chart-side .gp-link { margin-top:18px }
+  .chart-side-highlights .highlights { grid-template-columns:1fr; margin:0 }
+  .chart-main .listbar { margin:0 0 16px }
+  /* Podium inside the 720px main column stays compact & well-proportioned */
+  .chart-main .top3 { display:block }
+  .chart-main .top3 .runners { display:grid; grid-template-columns:1fr 1fr; margin-top:10px; gap:10px }
+
+  /* Replay Quarter: 2-column split (Songs/Artists left + Months/GP/Platforms/Discoveries right) */
+  .replay-split {
+    display:grid;
+    grid-template-columns:minmax(0, 1.18fr) minmax(0, 0.82fr);
+    gap:28px;
+    align-items:start;
+    margin-top:8px;
+  }
+  .replay-col-main, .replay-col-side { min-width:0 }
+  .replay-col-side .months3 { grid-template-columns:1fr; gap:10px }
+  .replay-col-side .month-card {
+    display:grid; grid-template-columns:56px minmax(0,1fr); grid-template-rows:auto auto auto;
+    column-gap:12px; row-gap:1px; align-items:center; padding:12px 14px;
+  }
+  .replay-col-side .month-card .cover { grid-row:1 / 4; grid-column:1; width:56px !important; height:56px !important }
+  .replay-col-main .album-row { grid-template-columns:repeat(3, minmax(0, 1fr)) }
+
+  /* Constrain single-stream views (Radio, Recs, Playlists) to a crisp readable desktop column */
+  .view.radio, .view.recs, .view.playlists { max-width:860px; margin:0 auto }
+}
+
+/* ---------- Editorial Landing, Clean Connect List & Typographic Fact Tags ---------- */
+.landing { min-height:100vh; display:grid; place-items:center; padding:48px 22px }
+.landing-in { width:min(560px, 100%) }
+.landing-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:44px }
+.landing-top-links { display:flex; gap:16px; font-size:13.5px; color:var(--ink-2) }
+.landing-top-links a { text-decoration:none; font-weight:550 }
+.landing-top-links a:hover { color:var(--ink) }
+.landing-auth { display:flex; flex-wrap:wrap; gap:10px; margin-top:4px }
+.landing-auth .btn { height:46px; padding:0 20px; border-radius:12px; font-size:14.5px }
+.google-btn {
+  background:var(--surface) !important; color:var(--ink) !important;
+  border:1px solid var(--line) !important; font-weight:650;
+}
+.google-btn:hover { border-color:var(--ink-3) !important; opacity:1 !important }
+.landing-alt-links {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:16px;
+  font-size:13px; color:var(--ink-3);
+}
+.landing-alt-links a { color:var(--ink-2); font-weight:550; text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--line) }
+.landing-alt-links a:hover { color:var(--ink); text-decoration-color:var(--ink) }
+.landing-alt-links .muted { color:var(--ink-3) }
+
+/* Clean hairline Connect list (zero AI-template cards) */
+.conn-list { border-top:1px solid var(--line); margin-top:20px }
+.conn-row { border-bottom:1px solid var(--hair); padding:18px 0 }
+.conn-row-head { display:flex; align-items:center; justify-content:space-between; gap:16px }
+.conn-row-head h2 { font-size:16px; font-weight:700; letter-spacing:-.02em; margin:0 }
+.conn-row-head p { font-size:13.5px; color:var(--ink-2); margin:3px 0 0; line-height:1.5 }
+.conn-row-act { display:flex; align-items:center; gap:8px; flex:none }
+.conn-state { font-size:12.5px; font-weight:600; color:var(--ink-3) }
+.conn-state.on { color:var(--pos) }
+.conn-state.warn { color:var(--neg) }
+.conn-drawer { margin-top:16px; padding:18px; border-radius:16px; background:var(--surface); border:1px solid var(--hair) }
+.conn-guide { margin-top:18px; padding-top:16px; border-top:1px solid var(--hair) }
+.conn-guide-top { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px }
+.conn-guide-top h3 { font-size:13.5px; font-weight:700; margin:0 }
+.conn-guide-top .mini-seg { margin:0 }
+.conn-guide p { font-size:13px; color:var(--ink-2); line-height:1.75; margin:0 }
+.conn-guide kbd, .conn-guide code {
+  padding:1px 5px; border-radius:5px; background:var(--sunk); font-size:12px;
+  font-family:ui-monospace,SFMono-Regular,monospace; color:var(--ink);
+}
+
+.rf-tag {
+  flex:none; min-width:44px; text-align:center; padding:5px 8px; border-radius:8px;
+  background:rgba(255,255,255,.14); font-size:11.5px; font-weight:750; letter-spacing:-.01em;
 }

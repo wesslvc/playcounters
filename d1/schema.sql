@@ -18,8 +18,11 @@ CREATE TABLE IF NOT EXISTS users (
   listenbrainz_cursor TEXT,
   apple_token         TEXT,
   apple_state         TEXT,
-  apple_error         TEXT
+  apple_error         TEXT,
+  google_id           TEXT,
+  google_email        TEXT
 );
+CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_idx ON users (google_id) WHERE google_id IS NOT NULL;
 
 -- ---------- plays ----------
 CREATE TABLE IF NOT EXISTS plays (

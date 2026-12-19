@@ -348,7 +348,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
       const w = when(def, first);
       const isArtist = !first.track;
       slides.push({
-        key: def.key, chapter: g.title, bg: pic(first), photo: isArtist ? pic(first) : undefined, song: songOf(first), node: (
+        key: def.key, chapter: g.title, exact: true, bg: pic(first), photo: isArtist ? pic(first) : undefined, song: songOf(first), node: (
           <>
             <SK>{g.title} · {g.sub}</SK>
             <SH small>{def.title}{def.tag && <span className="st-pill">{def.tag}</span>}</SH>

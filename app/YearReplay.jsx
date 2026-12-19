@@ -842,74 +842,194 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         </div>
       ) },
     ].filter(Boolean);
-    // what each card shows, for the music to match: a song keeps playing while
-    // the cards still show it
+
+    // ---- Fun Recap Cards: Scale (시간의 무게), Persona (청취 페르소나), Seasons (사계절 사운드트랙) ----
+    const totalMin = Number(s.minutes ?? 0);
+    const flights = Math.max(1, Math.round(totalMin / 140)); // 서울↔도쿄 약 2시간 20분
+    const movies = Math.max(1, Math.round(totalMin / 120));
+    const nonStopDays = (totalMin / 1440).toFixed(1);
+    const repeatAvg = (s.plays / Math.max(1, s.tracks)).toFixed(1);
+
+    slides.push({
+      key: 'scale',
+      bg: heroImg,
+      node: (
+        <>
+          <SK>시간의 무게</SK>
+          <SH small>{year}년, 음악이 흐른<br />{n(hours(totalMin))}시간은요</SH>
+          <SSub>하루 평균 {perDay}분 · 일 년 중 {nonStopDays}일 내내 재생됐어요</SSub>
+          <div className="st-fill">
+            <div className="recap-facts">
+              <div className="recap-fact">
+                <span className="rf-tag">비행</span>
+                <div><b>서울 ↔ 도쿄 {n(flights)}회</b><span>비행 내내 멈추지 않을 길이</span></div>
+              </div>
+              <div className="recap-fact">
+                <span className="rf-tag">영화</span>
+                <div><b>장편 영화 {n(movies)}편</b><span>2시간짜리 영화 기준</span></div>
+              </div>
+              <div className="recap-fact">
+                <span className="rf-tag">출석</span>
+                <div>
+                  <b>{s.streak?.days ? `${s.streak.days}일 연속 청취` : `${s.days}일 청취`}</b>
+                  <span>{s.busiest ? `최고 기록 ${dayLabel(s.busiest.day)} · ${n(s.busiest.plays)}회` : `한 곡당 평균 ${repeatAvg}회 반복`}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      ),
+    });
+
+    // Persona computed from real clock + loyalty + repeat rate
+    const hrsArr = Array(24).fill(0);
+    const dowsArr = Array(7).fill(0);
+    for (const [dow, hr, pl] of data.clock?.grid ?? []) { hrsArr[hr] += Number(pl); dowsArr[dow - 1] += Number(pl); }
+    const clkTot = hrsArr.reduce((a, b) => a + b, 0) || 1;
+    const nightPct = [22, 23, 0, 1, 2, 3, 4].reduce((acc, h) => acc + hrsArr[h], 0) / clkTot;
+    const mornPct = [5, 6, 7, 8, 9, 10, 11].reduce((acc, h) => acc + hrsArr[h], 0) / clkTot;
+    const evePct = [17, 18, 19, 20, 21].reduce((acc, h) => acc + hrsArr[h], 0) / clkTot;
+    const wkndPct = Math.round(((dowsArr[5] + dowsArr[6]) / clkTot) * 100);
+    const peakHr = hrsArr.indexOf(Math.max(...hrsArr));
+    const timeTitle = nightPct > 0.30 ? '새벽 감성' : mornPct > 0.32 ? '출근길 모닝' : evePct > 0.30 ? '노을 퇴근길' : '올데이';
+    const styleTitle = loyal >= 0.55 ? '한 우물 장인' : loyal <= 0.30 ? '사운드 탐험가' : '취향 큐레이터';
+    const personaName = `${timeTitle} ${styleTitle}`;
+    const personaDesc = loyal >= 0.55
+      ? `좋아하는 아티스트 TOP 10에 전체 재생의 ${Math.round(loyal * 100)}%를 몰아 듣는 깊은 팬심 타입이에요.`
+      : loyal <= 0.30
+        ? `${n(s.artists)}명의 아티스트를 넘나들며 늘 새로운 사운드를 발견하는 탐험가 타입이에요.`
+        : `최애 곡은 반복하면서도 매달 새로운 아티스트를 놓치지 않는 밸런스형 리스너예요.`;
+
+    slides.push({
+      key: 'persona',
+      bg: a1Img ?? heroImg,
+      node: (
+        <>
+          <SK>{year} 리스닝 페르소나</SK>
+          <div className="persona-badge">LISTENING TYPE</div>
+          <SH small>{personaName}</SH>
+          <SSub>{personaDesc}</SSub>
+          <div className="st-fill">
+            <div className="persona-tags">
+              <span>최다 시간대 {peakHr}시</span>
+              <span>주말 비중 {wkndPct}%</span>
+              <span>곡당 {repeatAvg}회 반복</span>
+              {genreList[0] && <span>최애 {genreList[0].label}</span>}
+            </div>
+          </div>
+          <div className="st-stats">
+            <div><b>{Math.round(loyal * 100)}%</b><span>TOP 10 가수 집중도</span></div>
+            <div><b>{n(data.debuts.total)}곡</b><span>올해 새로 발견</span></div>
+          </div>
+        </>
+      ),
+    });
+
+    // 4 Seasons Soundtrack (Spring 3-5, Summer 6-8, Autumn 9-11, Winter 12,1,2)
+    const seasonDefs = [
+      { id: 'spring', name: '봄', months: [3, 4, 5] },
+      { id: 'summer', name: '여름', months: [6, 7, 8] },
+      { id: 'autumn', name: '가을', months: [9, 10, 11] },
+      { id: 'winter', name: '겨울', months: [12, 1, 2] },
+    ];
+    const seasonCards = seasonDefs.map((sd) => {
+      const ms = data.months.filter((m) => sd.months.includes(m.month) && m.top);
+      const mins = ms.reduce((acc, m) => acc + Number(m.minutes ?? 0), 0);
+      const best = ms.sort((a, b) => Number(b.top.plays) - Number(a.top.plays))[0];
+      return { ...sd, top: best?.top ?? null, hours: hours(mins) };
+    }).filter((x) => x.top);
+
+    if (seasonCards.length >= 2) {
+      slides.push({
+        key: 'seasons',
+        bg: coverOf(songCovers, 'tracks', seasonCards[0].top),
+        node: (
+          <>
+            <SK>사계절 사운드트랙</SK>
+            <SH small>계절마다 다르게 흐른<br />{year}년의 대표곡</SH>
+            <div className="season-quad">
+              {seasonCards.map((sc) => (
+                <button key={sc.id} className="season-cell" onClick={() => onSelect(target(sc.top))}>
+                  <Cover src={coverOf(songCovers, 'tracks', sc.top)} size={76} />
+                  <em>{sc.name} · {sc.hours}시간</em>
+                  <b>{sc.top.track}</b>
+                  <span>{sc.top.artist}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        ),
+      });
+    }
+
+    // ---- Cohesive Thematic Chapters/Acts with 100% Exact Song-Card Matching ----
     const L = (...xs) => xs.flat().filter((x) => x?.track).map(S);
     const tops = (as, k = 1) => as.flatMap((a) => byArtist(a).slice(0, k));
-    const shows = {
-      intro: L(no1, tracks.slice(1, 5)),
-      song: L(no1),
-      songs: L(tracks.slice(0, 5)),
-      artist: L(byArtist(a1).slice(0, 8)),
-      artists: L(tops(artists.slice(0, 10))),
-      albums: L(data.albums.slice(0, 5).flatMap(onAlbum)),
-      months: L(peak?.top && byKey(peak.top), [...data.months].sort((x, y) => y.minutes - x.minutes).map((m) => m.top && byKey(m.top))),
-      twelve: L([...data.months].reverse().map((m) => m.top && byKey(m.top))),
-      tower: L(standings(rt, kOf).slice(0, 10).map(byKey)),
-      'tower-a': L(tops(standings(rt, (r) => r.artist_key).slice(0, 6), 2)),
-      bump: L(tops(data.runs, 2)),
-      chase: L(no2, no1),
-      days: L(steady, tracks.slice(0, 30).sort((x, y) => y.days - x.days)),
-      clock: L((data.clock?.tops ?? []).slice().sort((x, y) => (Number(x.hour) === peakHour ? -1 : Number(y.hour) === peakHour ? 1 : y.plays - x.plays)).map(byKey)),
-      taste: L(tops(artists.slice(0, 10))),
-      new: L(data.debuts.top.map((t) => byKey(t) ?? t)),
-      records: L(data.months.flatMap((m) => [m.first, m.last]).map((p) => p && (byKey(p) ?? p))),
-      outro: L(tracks.slice(0, 5)),
+    const peakSong = peak?.top ? S(byKey(peak.top) ?? peak.top) : (music.months ?? S(no1));
+    const a1Song = music.artist ?? L(byArtist(a1).slice(0, 4))[0] ?? S(no1);
+    const discSong = music.new ?? (data.debuts.top[0] ? S(data.debuts.top[0]) : null) ?? music.tower ?? S(no1);
+
+    const ACT_META = {
+      intro:    { chapter: '올해의 노래', act: 'act-top',      song: S(no1),   songs: L(no1, tracks.slice(1, 5)) },
+      scale:    { chapter: '올해의 노래', act: 'act-top',      song: S(no1),   songs: L(no1, tracks.slice(1, 5)) },
+      song:     { chapter: '올해의 노래', act: 'act-top',      song: S(no1),   songs: L(no1) },
+      songs:    { chapter: '올해의 노래', act: 'act-top',      song: S(no1),   songs: L(tracks.slice(0, 5)) },
+      chase:    { chapter: '올해의 노래', act: 'act-top',      song: S(no1),   songs: L(no1, no2) },
+
+      artist:   { chapter: '아티스트 · 취향', act: 'act-artist', song: a1Song, songs: L(a1Song, byArtist(a1).slice(0, 6)) },
+      artists:  { chapter: '아티스트 · 취향', act: 'act-artist', song: a1Song, songs: L(a1Song, tops(artists.slice(0, 8))) },
+      taste:    { chapter: '아티스트 · 취향', act: 'act-artist', song: a1Song, songs: L(a1Song, tops(artists.slice(0, 8))) },
+      albums:   { chapter: '아티스트 · 취향', act: 'act-artist', song: a1Song, songs: L(a1Song, data.albums.slice(0, 5).flatMap(onAlbum)) },
+
+      seasons:  { chapter: '사계절 · 습관', act: 'act-rhythm', song: peakSong, songs: L(peakSong, seasonCards.map((x) => x.top)) },
+      persona:  { chapter: '사계절 · 습관', act: 'act-rhythm', song: peakSong, songs: L(peakSong, tracks.slice(0, 5)) },
+      months:   { chapter: '사계절 · 습관', act: 'act-rhythm', song: peakSong, songs: L(peakSong, [...data.months].sort((x, y) => y.minutes - x.minutes).map((m) => m.top)) },
+      twelve:   { chapter: '사계절 · 습관', act: 'act-rhythm', song: peakSong, songs: L(peakSong, data.months.map((m) => m.top)) },
+      clock:    { chapter: '사계절 · 습관', act: 'act-rhythm', song: peakSong, songs: L(peakSong, (data.clock?.tops ?? []).map(byKey)) },
+      days:     { chapter: '사계절 · 습관', act: 'act-rhythm', song: peakSong, songs: L(peakSong, steady) },
+      platform: { chapter: '사계절 · 습관', act: 'act-rhythm', keep: true },
+      trail:    { chapter: '사계절 · 습관', act: 'act-rhythm', keep: true },
+
+      tower:    { chapter: '그랑프리 · 발견', act: 'act-disc', song: discSong, songs: L(discSong, standings(rt, kOf).slice(0, 8).map(byKey)) },
+      'tower-a':{ chapter: '그랑프리 · 발견', act: 'act-disc', song: discSong, songs: L(discSong, tops(standings(rt, (r) => r.artist_key).slice(0, 6), 2)) },
+      bump:     { chapter: '그랑프리 · 발견', act: 'act-disc', song: discSong, songs: L(discSong, tops(data.runs, 2)) },
+      new:      { chapter: '그랑프리 · 발견', act: 'act-disc', song: discSong, songs: L(data.debuts.top.map((t) => byKey(t) ?? t)) },
+
+      records:  { chapter: '기록 · 요약', act: 'act-finale', song: S(no1), songs: L(no1, data.first) },
+      outro:    { chapter: '기록 · 요약', act: 'act-finale', song: S(no1), songs: L(no1, tracks.slice(0, 5)) },
     };
-    // in an order where one card's songs carry into the next: the top song,
-    // the race with number two, the months, the season, the artists, the
-    // habits, the new, the records
-    const ORDER = ['intro', 'song', 'songs', 'chase', 'twelve', 'months', 'tower', 'tower-a', 'bump', 'artist', 'artists', 'taste', 'albums', 'days', 'clock', 'platform', 'trail', 'new'];
-    const rank = (k) => { const i = ORDER.indexOf(k); return i >= 0 ? i : k === 'outro' ? 99 : k === 'records' ? 98 : 50; };
+
+    const ORDER = [
+      'intro', 'scale', 'song', 'songs', 'chase',
+      'artist', 'artists', 'taste', 'albums',
+      'seasons', 'persona', 'months', 'twelve', 'clock', 'days', 'platform', 'trail',
+      'tower', 'tower-a', 'bump', 'new',
+    ];
+    const rank = (k) => { const idx = ORDER.indexOf(k); return idx >= 0 ? idx : k === 'outro' ? 99 : k === 'records' ? 98 : 80; };
     slides.sort((x, y) => rank(x.key) - rank(y.key));
+
     for (const sl of slides) {
-      // cards with a song that stands for them — the September winner on the
-      // month card, the champion on the tower — bring that song in
-      sl.about = ['song', 'chase', 'months', 'tower', 'days', 'new', 'records'].includes(sl.key) || (sl.key.startsWith('rec-') && Boolean(sl.song?.track));
-      if (sl.key.startsWith('rec-')) {
+      const m = ACT_META[sl.key];
+      if (m) {
+        sl.chapter = m.chapter;
+        sl.act = m.act;
+        if (m.keep) sl.keep = true;
+        if (m.song) sl.song = m.song;
+        if (m.songs?.length) sl.songs = m.songs;
+      } else if (sl.key.startsWith('rec-')) {
         const c = recs.find((x) => `rec-${x.def.key}` === sl.key);
-        const h = c.mine[0].h; // the one on the card, not the others in its table
-        sl.songs = L(h.track ? byKey(h) ?? h : byArtist(h).slice(0, 6));
-      } else if (shows[sl.key]) sl.songs = shows[sl.key];
-      else sl.keep = true; // platforms, the trail: nothing to match
-    }
-    // a short line before each part, the way a story takes a breath: the next
-    // part's song comes in under it, so the cards after it open with the music
-    // already playing
-    const firstRec = slides.find((x) => x.key.startsWith('rec-'))?.key;
-    const BRIDGES = {
-      songs: '올해 제일 많이 들은 노래,\n기억나요?',
-      chase: '1위가 쉽게 정해진 건\n아니었어요',
-      tower: `매달 그랑프리가 열렸어요\n${rounds.length}번의 레이스, 순위는 어떻게 바뀌었을까요`,
-      artist: '그리고 올해\n가장 오래 함께한 목소리',
-      days: '얼마나 자주 들었을까요',
-      new: '올해 처음 만난\n노래들도 있었죠',
-      [firstRec]: '그러다\n기록이 새로 쓰였어요',
-      outro: `${year}년을\n한 장에 담으면`,
-    };
-    const withBridges = [];
-    for (const sl of slides) {
-      const line = BRIDGES[sl.key];
-      if (line) {
-        withBridges.push({
-          key: `bridge-${sl.key}`, dur: 2600, bg: sl.bg ?? sl.photo, bridge: true,
-          song: sl.song ?? sl.songs?.[0], songs: sl.songs, keep: sl.keep, about: Boolean(sl.song ?? sl.songs?.[0]),
-          node: <div className={`st-bridge${sl.key === 'tower' ? ' two' : ''}`}><p>{line.split('\n').map((t, i) => <span key={i}>{t}</span>)}</p></div>,
-        });
+        const h = c?.mine?.[0]?.h;
+        sl.chapter = '기록 · 요약';
+        sl.act = `rec-${sl.key}`;
+        sl.exact = true;
+        if (h) {
+          const list = L(h.track ? (byKey(h) ?? h) : byArtist(h).slice(0, 6));
+          sl.song = list[0] ?? sl.song;
+          sl.songs = list;
+        }
       }
-      withBridges.push(sl);
     }
-    return <Stories slides={withBridges} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
+    return <Stories slides={slides} label={`${year} Replay`} head={storyHead} onClose={onStoryClose} />;
   }
 
   return (

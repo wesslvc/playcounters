@@ -1,12 +1,13 @@
 import { db, currentUserId } from '@/lib/db';
 import { lastfmReady } from '@/lib/lastfm';
+import { googleReady } from '@/lib/google';
 import ConnectHub from './ConnectHub';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: '서비스 연동 · playcounters',
-  description: 'Spotify, Apple Music, ListenBrainz, Last.fm, YouTube Music 기록을 한 곳에서 연결하세요.',
+  title: '연동 설정 · playcounters',
+  description: 'Google, Spotify, Apple Music, ListenBrainz, YouTube 기록을 연결합니다.',
 };
 
 export async function loadConnectState() {
@@ -16,7 +17,7 @@ export async function loadConnectState() {
   if (id) {
     const [{ data }, { count }] = await Promise.all([
       db.from('users')
-        .select('display_name, spotify_id, apple_token, apple_state, apple_error, listenbrainz_user, lastfm_user, last_synced_at')
+        .select('display_name, spotify_id, google_id, google_email, apple_token, apple_state, apple_error, listenbrainz_user, lastfm_user')
         .eq('id', id)
         .single(),
       db.from('plays')
@@ -29,10 +30,12 @@ export async function loadConnectState() {
   }
   return {
     signedIn: Boolean(id),
+    googleEnabled: googleReady(),
     lastfmEnabled: lastfmReady(),
     user: user ? {
       displayName: user.display_name,
       hasSpotify: Boolean(user.spotify_id && !user.spotify_id.includes(':')),
+      googleEmail: user.google_email ?? (user.google_id ? '연결됨' : null),
       appleOnly: Boolean(user.spotify_id?.startsWith('apple:')),
       lbOnly: Boolean(user.spotify_id?.startsWith('listenbrainz:')),
       apple: user.apple_token ? {
@@ -48,8 +51,8 @@ export async function loadConnectState() {
 
 export default async function ConnectPage({ searchParams }) {
   const state = await loadConnectState();
-  const initialTab = ['apple', 'spotify', 'listenbrainz', 'lastfm', 'import'].includes(searchParams?.tab)
+  const initialTab = ['apple', 'spotify', 'listenbrainz', 'google'].includes(searchParams?.tab)
     ? searchParams.tab
-    : 'apple';
-  return <ConnectHub {...state} initialTab={initialTab} />;
+    : null;
+  return <ConnectHub {...state} initialOpen={initialTab} notice={searchParams?.error || searchParams?.linked || null} />;
 }

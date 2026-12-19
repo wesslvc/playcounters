@@ -396,141 +396,153 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
 
   return (
     <section className="view chart">
-      <div className="toolbar">
-        <div className="picks">
-          <button className="chip" aria-pressed={!sel} onClick={() => setSel(null)}>전체</button>
-          <Picker value={sel?.y ?? null} label={sel?.y ? `${sel.y}년` : '연도'} options={years}
-                  onChange={(y) => setSel({ y, m: null, w: null, d: null })} />
-          <Picker value={sel?.m ?? null} label={sel?.m ? `${sel.m}월` : '월'} options={months}
-                  disabled={!sel?.y} onChange={(m) => setSel((p) => ({ ...p, m, w: null, d: null }))} />
-          <Picker value={sel?.w ?? null} label={sel?.w ? WEEK_LABELS[sel.w - 1] : '주'} options={weeks}
-                  disabled={!sel?.y || sel.m == null} onChange={(w) => setSel((p) => ({ ...p, w, d: null }))} />
-          <Picker value={sel?.d ?? null} label={sel?.d ? `${sel.d}일` : '일'} options={days}
-                  disabled={!sel?.y || sel.m == null} onChange={(d) => setSel((p) => ({ ...p, d }))} />
-        </div>
-      </div>
+      <div className="chart-grid">
+        <aside className="chart-side">
+          <div className="chart-side-card">
+            <div className="toolbar">
+              <div className="picks">
+                <button className="chip" aria-pressed={!sel} onClick={() => setSel(null)}>전체</button>
+                <Picker value={sel?.y ?? null} label={sel?.y ? `${sel.y}년` : '연도'} options={years}
+                        onChange={(y) => setSel({ y, m: null, w: null, d: null })} />
+                <Picker value={sel?.m ?? null} label={sel?.m ? `${sel.m}월` : '월'} options={months}
+                        disabled={!sel?.y} onChange={(m) => setSel((p) => ({ ...p, m, w: null, d: null }))} />
+                <Picker value={sel?.w ?? null} label={sel?.w ? WEEK_LABELS[sel.w - 1] : '주'} options={weeks}
+                        disabled={!sel?.y || sel.m == null} onChange={(w) => setSel((p) => ({ ...p, w, d: null }))} />
+                <Picker value={sel?.d ?? null} label={sel?.d ? `${sel.d}일` : '일'} options={days}
+                        disabled={!sel?.y || sel.m == null} onChange={(d) => setSel((p) => ({ ...p, d }))} />
+              </div>
+            </div>
 
-      <div className="hero">
-        <p className="hero-k">{rangeLabel(sel, cal)}</p>
-        <h1 className="hero-t">{rangeTitle(sel)}</h1>
-        <div className="stats">
-          <Stat value={s ? s.plays.toLocaleString() : '—'} label="재생" />
-          <Stat value={s ? Math.round(s.minutes / 60).toLocaleString() : '—'} label="시간" />
-          <Stat value={s ? s.items.toLocaleString() : '—'} label={mode === 'tracks' ? '곡' : '가수'} />
-          <Stat value={s ? s.days.toLocaleString() : '—'} label="들은 날" />
-        </div>
-        {(isMonth || (sel?.y && sel.m == null)) && (
-          <button className="gp-link" onClick={() => go('season', { year: sel.y })}>
-            <span>{isMonth
-              ? `${sel.m}월 그랑프리${liveMonth ? ' · 진행 중' : ''}`
-              : `${sel.y} 시즌`}</span>
-            <b>스탠딩</b>
-          </button>
-        )}
-      </div>
-
-      <div className="listbar">
-        <Seg options={SORTS.map(([v, l]) => [v, l])} value={sort} onChange={setSort} size="sm" label="정렬" />
-        <div className="listbar-side">
-          <Picker value={viz} label={VIZ.find((v) => v[0] === viz)[1]}
-                  options={VIZ.map(([value, label]) => ({ value, label }))} onChange={setViz} />
-          <button className="chip" aria-pressed={showTrend} onClick={() => setShowTrend((v) => !v)}>추이</button>
-        </div>
-      </div>
-
-      {showTrend && (
-        <div className="trend-box">
-          <Seg options={[[5, 'TOP 5'], [10, 'TOP 10']]} value={trendN} onChange={setTrendN} size="sm" />
-          <Trend mode={mode} source={src} estimate={estimating} limit={trendN}
-                 from={range.from} to={range.to} genres={genres} />
-        </div>
-      )}
-
-      {error && <p className="err">{error}</p>}
-      {!error && loading && <div className="skeleton" aria-label="불러오는 중"><i /><i /><i /><i /></div>}
-
-      {!error && !loading && rows.length === 0 && (
-        <div className="empty">
-          <h2>이 기간에는 기록이 없습니다</h2>
-          <p>다른 기간을 고르거나, 음악을 들은 뒤 위의 갱신을 누르면 바로 반영됩니다.</p>
-          <a className="btn" href="/import">예전 기록 가져오기</a>
-        </div>
-      )}
-
-      {!error && !loading && rows.length > 0 && (
-        <>
-          {src !== 'spotify' && sort === 'plays' && !estimating && (
-            <p className="caveat">
-              유튜브 재생 횟수는 적게 잡혀요 ·{' '}
-              <button className="linkish" onClick={() => setSort('days')}>들은 날로 보기</button>
-            </p>
-          )}
-          {showCount && (
-            <TopThree rows={rows} ranks={ranks} mode={mode} covers={covers} sort={sort} unit={unit}
-                      onSelect={onSelect} isEst={isEst} />
-          )}
-          <Highlights rows={rows} ranks={ranks} daily={data.daily} prevRank={prevRank}
-                      prevComplete={prevComplete} familyOf={familyOf} />
-
-          <div className="legend">
-            <span>{prevRank ? '직전 기간 대비' : ''}</span>
-            <span>{s ? `${rows.length.toLocaleString()} / ${s.items.toLocaleString()}` : ''}</span>
+            <div className="hero">
+              <p className="hero-k">{rangeLabel(sel, cal)}</p>
+              <h1 className="hero-t">{rangeTitle(sel)}</h1>
+              <div className="stats">
+                <Stat value={s ? s.plays.toLocaleString() : '—'} label="재생" />
+                <Stat value={s ? Math.round(s.minutes / 60).toLocaleString() : '—'} label="시간" />
+                <Stat value={s ? s.items.toLocaleString() : '—'} label={mode === 'tracks' ? '곡' : '가수'} />
+                <Stat value={s ? s.days.toLocaleString() : '—'} label="들은 날" />
+              </div>
+              {(isMonth || (sel?.y && sel.m == null)) && (
+                <button className="gp-link" onClick={() => go('season', { year: sel.y })}>
+                  <span>{isMonth
+                    ? `${sel.m}월 그랑프리${liveMonth ? ' · 진행 중' : ''}`
+                    : `${sel.y} 시즌`}</span>
+                  <b>스탠딩</b>
+                </button>
+              )}
+            </div>
           </div>
-          <ol className={`ranks${showSpan && showCount ? ' dual' : ''}`}>
-            {rows.map((r, i) => {
-              const pct = max > 0 ? Math.max((Number(r[sort]) / max) * 100, 1.5) : 0;
-              const key = rowKey(r);
-              const rank = ranks[i];
-              const tied = (i > 0 && ranks[i - 1] === rank) || (i < ranks.length - 1 && ranks[i + 1] === rank);
-              const before = prevRank?.get(key);
-              const delta = !prevRank ? null
-                : before !== undefined ? before - rank
-                  : prevComplete ? (priorSet.has(key) ? null : undefined) : null;
-              return (
-                <li key={key}>
-                  <button className="row" onClick={() => onSelect(target(r))}>
-                    <span className="rk" data-top={rank <= 3 || undefined}>
-                      {rank}
-                      {tied && <em>공동</em>}
-                    </span>
-                    <Cover src={coverOf(covers, mode, r)} size={44} round={mode === 'artists'} />
-                    <span className="nm">
-                      <b>{r.track ?? r.artist}</b>
-                      <span>
-                        {r.track ? artistLine(r)
-                          : `${Number(r.plays).toLocaleString()}회 · ${r.days}일`}
-                        {genreOf(r) && <em> · {genreOf(r)}</em>}
-                      </span>
-                    </span>
-                    <span className="val">
-                      
-                      {fmt(r[sort], sort)}
-                      <small>{sort === 'minutes' ? '' : unit}</small>
-                      <Delta value={delta} />
-                    </span>
-                    {showCount && (
-                      <span className="meter" aria-hidden="true">
-                        <i style={{ width: pct + '%', ...(r.track ? fillStyle(r) : { background: artistColor(r.artist) }) }} />
-                      </span>
-                    )}
-                    {showSpan && <Strip days={data.daily} item={r} color={artistColor(r.artist)} />}
-                    <Sources src={r.src} className="row-srcs" />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
 
-          {rows.length >= limit && limit < MAX_ROWS && (
-            <div className="more">
-              <button className="btn ghost" disabled={expanding}
-                      onClick={() => { setExpanding(true); setLimit((l) => Math.min(l * 2, MAX_ROWS)); }}>
-                {expanding ? '불러오는 중…' : '더 보기'}
-              </button>
+          {!error && !loading && rows.length > 0 && (
+            <div className="chart-side-highlights">
+              <Highlights rows={rows} ranks={ranks} daily={data.daily} prevRank={prevRank}
+                          prevComplete={prevComplete} familyOf={familyOf} />
             </div>
           )}
-        </>
-      )}
+        </aside>
+
+        <div className="chart-main">
+          <div className="listbar">
+            <Seg options={SORTS.map(([v, l]) => [v, l])} value={sort} onChange={setSort} size="sm" label="정렬" />
+            <div className="listbar-side">
+              <Picker value={viz} label={VIZ.find((v) => v[0] === viz)[1]}
+                      options={VIZ.map(([value, label]) => ({ value, label }))} onChange={setViz} />
+              <button className="chip" aria-pressed={showTrend} onClick={() => setShowTrend((v) => !v)}>추이</button>
+            </div>
+          </div>
+
+          {showTrend && (
+            <div className="trend-box">
+              <Seg options={[[5, 'TOP 5'], [10, 'TOP 10']]} value={trendN} onChange={setTrendN} size="sm" />
+              <Trend mode={mode} source={src} estimate={estimating} limit={trendN}
+                     from={range.from} to={range.to} genres={genres} />
+            </div>
+          )}
+
+          {error && <p className="err">{error}</p>}
+          {!error && loading && <div className="skeleton" aria-label="불러오는 중"><i /><i /><i /><i /></div>}
+
+          {!error && !loading && rows.length === 0 && (
+            <div className="empty">
+              <h2>이 기간에는 기록이 없습니다</h2>
+              <p>다른 기간을 고르거나, 음악을 들은 뒤 위의 갱신을 누르면 바로 반영됩니다.</p>
+              <a className="btn" href="/import">예전 기록 가져오기</a>
+            </div>
+          )}
+
+          {!error && !loading && rows.length > 0 && (
+            <>
+              {src !== 'spotify' && sort === 'plays' && !estimating && (
+                <p className="caveat">
+                  유튜브 재생 횟수는 적게 잡혀요 ·{' '}
+                  <button className="linkish" onClick={() => setSort('days')}>들은 날로 보기</button>
+                </p>
+              )}
+              {showCount && (
+                <TopThree rows={rows} ranks={ranks} mode={mode} covers={covers} sort={sort} unit={unit}
+                          onSelect={onSelect} isEst={isEst} />
+              )}
+
+              <div className="legend">
+                <span>{prevRank ? '직전 기간 대비' : ''}</span>
+                <span>{s ? `${rows.length.toLocaleString()} / ${s.items.toLocaleString()}` : ''}</span>
+              </div>
+              <ol className={`ranks${showSpan && showCount ? ' dual' : ''}`}>
+                {rows.map((r, i) => {
+                  const pct = max > 0 ? Math.max((Number(r[sort]) / max) * 100, 1.5) : 0;
+                  const key = rowKey(r);
+                  const rank = ranks[i];
+                  const tied = (i > 0 && ranks[i - 1] === rank) || (i < ranks.length - 1 && ranks[i + 1] === rank);
+                  const before = prevRank?.get(key);
+                  const delta = !prevRank ? null
+                    : before !== undefined ? before - rank
+                      : prevComplete ? (priorSet.has(key) ? null : undefined) : null;
+                  return (
+                    <li key={key}>
+                      <button className="row" onClick={() => onSelect(target(r))}>
+                        <span className="rk" data-top={rank <= 3 || undefined}>
+                          {rank}
+                          {tied && <em>공동</em>}
+                        </span>
+                        <Cover src={coverOf(covers, mode, r)} size={44} round={mode === 'artists'} />
+                        <span className="nm">
+                          <b>{r.track ?? r.artist}</b>
+                          <span>
+                            {r.track ? artistLine(r)
+                              : `${Number(r.plays).toLocaleString()}회 · ${r.days}일`}
+                            {genreOf(r) && <em> · {genreOf(r)}</em>}
+                          </span>
+                        </span>
+                        <span className="val">
+                          {fmt(r[sort], sort)}
+                          <small>{sort === 'minutes' ? '' : unit}</small>
+                          <Delta value={delta} />
+                        </span>
+                        {showCount && (
+                          <span className="meter" aria-hidden="true">
+                            <i style={{ width: pct + '%', ...(r.track ? fillStyle(r) : { background: artistColor(r.artist) }) }} />
+                          </span>
+                        )}
+                        {showSpan && <Strip days={data.daily} item={r} color={artistColor(r.artist)} />}
+                        <Sources src={r.src} className="row-srcs" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {rows.length >= limit && limit < MAX_ROWS && (
+                <div className="more">
+                  <button className="btn ghost" disabled={expanding}
+                          onClick={() => { setExpanding(true); setLimit((l) => Math.min(l * 2, MAX_ROWS)); }}>
+                    {expanding ? '불러오는 중…' : '더 보기'}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

@@ -1,21 +1,20 @@
 import { NextResponse } from 'next/server';
-import { db, currentUserId } from '@/lib/db';
-import { rpcAll } from '@/lib/rpcPage';
+import { currentUserId, getD1 } from '@/lib/db';
 import { genresFor } from '@/lib/families';
+import { aggregateReplay, fetchPrevPeriodSummary, fetchReplayBase } from '@/lib/replayCompute';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-const TZ = 'Asia/Seoul';
 const KST = 9 * 3600e3;
 const DAY = 864e5;
 const yearStart = (y) => Date.UTC(y, 0, 1) - KST;
 const iso = (ms) => new Date(ms).toISOString();
 
 /**
- * A whole year's Replay — the year-end wrap: the tops, the year month by
- * month, every day of it, the hours of the day, the artists' runs through
- * the monthly races, what was new, and the records the year set.
+ * A whole year's Replay — computed from 3 lightweight indexed D1 queries
+ * (1 window scan + 1 prior-keys scan + 1 previous-year 1-row aggregate)
+ * instead of 40 concurrent multi-CTE queries.
  */
 export async function GET(req) {
   const userId = currentUserId();
@@ -31,73 +30,72 @@ export async function GET(req) {
   const from = yearStart(year);
   const to = yearStart(year + 1);
   const live = Date.now() < to;
-  const base = { p_user: userId, p_tz: TZ, p_source: src };
-  const win = { p_from: iso(from), p_to: iso(to) };
-  const top = (mode, limit) => db.rpc('top_items', {
-    ...base, ...win, p_mode: mode, p_limit: limit, p_days: false, p_estimate: estimate,
-  });
-  const edge = (asc, a = from, b = to) => {
-    let q = db.from('plays').select('played_at, artist, track, artist_key, track_key')
-      .eq('user_id', userId).gte('played_at', iso(a)).lt('played_at', iso(b))
-      .or('ms_played.gte.30000,source.eq.youtube');
-    if (src === 'youtube') q = q.eq('source', 'youtube');
-    if (src === 'spotify') q = q.neq('source', 'youtube');
-    return q.order('played_at', { ascending: asc }).limit(1);
-  };
 
-  const [tracks, artists, daily, prevDaily, trackRaces, artistRaces, debuts, debutArtists,
-    artistCount, trackCount, clock, first, last, srcTotals, srcDays] = await Promise.all([
-    top('tracks', 100),
-    top('artists', 50),
-    rpcAll('daily_totals', { ...base, ...win, p_estimate: estimate }, 400),
-    rpcAll('daily_totals', { ...base, p_from: iso(yearStart(year - 1)), p_to: iso(from), p_estimate: estimate }, 400),
-    rpcAll('season_races', { ...base, ...win, p_mode: 'tracks', p_estimate: estimate }, 400),
-    rpcAll('season_races', { ...base, ...win, p_mode: 'artists', p_estimate: estimate }, 400),
-    db.rpc('window_debuts', { ...base, ...win, p_mode: 'tracks', p_limit: 5 }),
-    db.rpc('window_debuts', { ...base, ...win, p_mode: 'artists', p_limit: 5 }),
-    db.rpc('item_count', { ...base, ...win, p_mode: 'artists' }),
-    db.rpc('item_count', { ...base, ...win, p_mode: 'tracks' }),
-    db.rpc('play_clock', { ...base, ...win, p_estimate: estimate }),
-    edge(true),
-    edge(false),
-    db.rpc('source_totals', { p_user: userId, ...win }),
-    rpcAll('source_daily', { p_user: userId, ...win, p_tz: TZ }, 1500),
-  ]);
-  // each month's first and last song (Korean time), the year at a glance
+  let base;
+  let prev;
+  try {
+    const d1 = getD1();
+    [base, prev] = await Promise.all([
+      fetchReplayBase(d1, { userId, fromIso: iso(from), toIso: iso(to), src }),
+      fetchPrevPeriodSummary(d1, {
+        userId, fromIso: iso(yearStart(year - 1)), toIso: iso(from), src, estimate,
+      }),
+    ]);
+  } catch (e) {
+    return NextResponse.json({ error: String(e?.message || e) }, { status: 500 });
+  }
+
+  const agg = aggregateReplay(base.rows, {
+    src,
+    estimate,
+    priorTracks: base.priorTracks,
+    priorArtists: base.priorArtists,
+    trackLimit: 100,
+    artistLimit: 50,
+    debutTrackLimit: 5,
+    debutArtistLimit: 5,
+    wantClock: true,
+    wantArtistRaces: true,
+    wantEdges: true,
+  });
+
+  const trackRows = agg.tracks;
+  const artistRows = agg.artists;
+  const days = agg.daily.map((d) => ({
+    day: d.day,
+    plays: Math.round(d.plays),
+    minutes: d.minutes,
+  }));
+
   const monthStart = (m) => Date.UTC(year, m, 1) - KST;
   const reach = Math.min(to, Date.now());
-  const edges = await Promise.all(Array.from({ length: 12 }, (_, m) => (monthStart(m) >= reach
-    ? Promise.resolve([null, null])
-    : Promise.all([edge(true, monthStart(m), monthStart(m + 1)), edge(false, monthStart(m), monthStart(m + 1))])
-      .then(([f, l]) => [f.data?.[0] ?? null, l.data?.[0] ?? null]))));
-  const failed = [tracks, artists, daily].find((r) => r.error);
-  if (failed) return NextResponse.json({ error: failed.error.message }, { status: 500 });
-
-  const trackRows = tracks.data ?? [];
-  const artistRows = artists.data ?? [];
-  const days = (daily.data ?? []).map((d) => ({ day: String(d.day).slice(0, 10), plays: Math.round(Number(d.plays)), minutes: Number(d.minutes) }));
-
-  // the year, month by month
   const months = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, plays: 0, minutes: 0, days: 0 }));
   for (const d of days) {
     const m = months[Number(d.day.slice(5, 7)) - 1];
-    m.plays += d.plays; m.minutes += d.minutes; m.days += 1;
+    m.plays += d.plays;
+    m.minutes += d.minutes;
+    m.days += 1;
   }
   for (const m of months) {
     m.minutes = Math.round(m.minutes);
-    m.top = (trackRaces.data ?? []).find((r) => r.mo === m.month && r.place === 1) ?? null;
-    m.artist = (artistRaces.data ?? []).find((r) => r.mo === m.month && r.place === 1) ?? null;
-    [m.first, m.last] = edges[m.month - 1];
+    m.top = agg.trackRaces.find((r) => r.mo === m.month && r.place === 1) ?? null;
+    m.artist = agg.artistRaces.find((r) => r.mo === m.month && r.place === 1) ?? null;
+    if (monthStart(m.month - 1) >= reach) {
+      m.first = null;
+      m.last = null;
+    } else {
+      [m.first, m.last] = agg.monthEdges[m.month - 1];
+    }
   }
 
-  // the five biggest artists' places in each month's race (null: outside the ten)
   const runs = artistRows.slice(0, 5).map((a) => ({
-    artist: a.artist, artist_key: a.artist_key,
-    places: months.map((m) => (artistRaces.data ?? []).find((r) => r.mo === m.month && r.artist_key === a.artist_key) ?? null)
+    artist: a.artist,
+    artist_key: a.artist_key,
+    places: months
+      .map((m) => agg.artistRaces.find((r) => r.mo === m.month && r.artist_key === a.artist_key) ?? null)
       .map((r) => (r ? { place: r.place, plays: Number(r.plays) } : null)),
   }));
 
-  // longest run of days in a row with something played
   let streak = { days: 0, from: null, to: null };
   let cur = null;
   const dayIdx = (s) => Math.round(Date.parse(`${s}T00:00:00Z`) / DAY);
@@ -117,10 +115,8 @@ export async function GET(req) {
     albums.set(k, a);
   }
 
-  const total = (rows) => rows.reduce((s, d) => s + Number(d.plays), 0);
-  const plays = total(days);
+  const plays = days.reduce((s, d) => s + d.plays, 0);
   const minutes = Math.round(days.reduce((s, d) => s + d.minutes, 0));
-  const prevRows = prevDaily.data ?? [];
   const busiest = days.reduce((a, b) => (!a || b.plays > a.plays ? b : a), null);
   const span = live ? Math.floor((Date.now() + KST) / DAY) - Math.round((from + KST) / DAY) + 1 : Math.round((to - from) / DAY);
   const top10 = artistRows.slice(0, 10).reduce((s, a) => s + Number(a.plays), 0);
@@ -133,35 +129,31 @@ export async function GET(req) {
     artists: artistRows,
     albums: [...albums.values()].sort((a, b) => b.plays - a.plays).slice(0, 10),
     months, runs, days,
-    // every monthly race's top ten, songs and artists, for the standings tower
     rounds: {
-      tracks: (trackRaces.data ?? []).map(({ mo, place, artist, track, artist_key, track_key, plays }) => ({ mo, place, artist, track, artist_key, track_key, plays })),
-      artists: (artistRaces.data ?? []).map(({ mo, place, artist, artist_key, plays }) => ({ mo, place, artist, artist_key, plays })),
+      tracks: agg.trackRaces.map(({ mo, place, artist, track, artist_key, track_key, plays: p }) => ({ mo, place, artist, track, artist_key, track_key, plays: p })),
+      artists: agg.artistRaces.map(({ mo, place, artist, artist_key, plays: p }) => ({ mo, place, artist, artist_key, plays: p })),
     },
-    sources: srcTotals.data ?? [],
-    sourceDays: srcDays.data ?? [],
-    clock: clock.data ?? { grid: [], tops: [] },
+    sources: agg.sources,
+    sourceDays: agg.sourceDays,
+    clock: agg.clock,
     debuts: {
-      total: Number(debuts.data?.[0]?.total ?? 0),
-      top: debuts.data ?? [],
-      artists: Number(debutArtists.data?.[0]?.total ?? 0),
-      topArtists: debutArtists.data ?? [],
+      total: agg.debutTracksTotal,
+      top: agg.debutTracks,
+      artists: agg.debutArtistsTotal,
+      topArtists: agg.debutArtists,
     },
-    first: first.data?.[0] ?? null,
-    last: live ? null : last.data?.[0] ?? null,
+    first: agg.first,
+    last: live ? null : agg.last,
     summary: {
       plays, minutes,
       days: days.length,
       span: Math.max(1, span),
-      tracks: trackCount.error ? trackRows.length : Number(trackCount.data),
-      artists: artistCount.error ? artistRows.length : Number(artistCount.data),
+      tracks: agg.trackCount,
+      artists: agg.artistCount,
       busiest,
       streak,
       top10Share: plays ? top10 / plays : 0,
-      prev: prevRows.length ? {
-        plays: Math.round(total(prevRows)),
-        minutes: Math.round(prevRows.reduce((s, d) => s + Number(d.minutes), 0)),
-      } : null,
+      prev,
     },
   });
 }

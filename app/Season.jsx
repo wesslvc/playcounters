@@ -1,5 +1,7 @@
 'use client';
 
+import Disc from './Disc';
+import { discItems } from './discItems';
 import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
 import { rowKey, normRowKey } from '@/lib/keys';
 import { artistColor } from '@/lib/genre';
@@ -137,7 +139,7 @@ function GrandPrixResult({ year, month, mode, source, estimate, live, onRadio })
               {/* the step it stands on: P1 highest, with the points it took */}
               <div className="pod-step" data-tier={t.rank}>
                 <span className="pod-n">{t.rank}</span>
-                <small>{t.points} PTS</small>
+                <small>{t.points}점</small>
               </div>
             </div>
           );
@@ -281,9 +283,9 @@ function LeaderCard({ tag, name, sub, points, wins, podiums, color, cover, round
         </span>
       </span>
       <span className="leader-stats">
-        <span><b><Count value={points} /></b><small>PTS</small></span>
-        <span><b><Count value={wins} /></b><small>{wins === 1 ? 'WIN' : 'WINS'}</small></span>
-        <span><b><Count value={podiums} /></b><small>PODIUMS</small></span>
+        <span><b><Count value={points} /></b><small>점</small></span>
+        <span><b><Count value={wins} /></b><small>승리</small></span>
+        <span><b><Count value={podiums} /></b><small>포디엄</small></span>
       </span>
     </button>
   );
@@ -325,8 +327,8 @@ function LiveRace({ m, round, allTime, mode, source, estimate, drivers, construc
   return (
     <div className="live-card">
       <div className="live-head">
-        <span className="live-badge"><i />LIVE</span>
-        <span className="live-round">ROUND {round}</span>
+        <span className="live-badge"><i />진행 중</span>
+        <span className="live-round">{round}라운드</span>
         <b>{moLabel(m, allTime)} 그랑프리</b>
       </div>
       <div className="live-grid">
@@ -841,11 +843,13 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
         <span>{allTime ? '역대 통산' : `${year} 시즌`}</span>
         <span>{racesRun}라운드 완료</span>
         {complete && <span className="done">시즌 종료</span>}
-        {liveRace && <span className="on">ROUND {liveRace.round} 진행 중</span>}
+        {liveRace && <span className="on">{liveRace.round}라운드 진행 중</span>}
       </p>
 
       {racesRun > 0 && (
         <div className="leaders">
+          <Disc label="챔피언십 점수" onPick={(x) => open(x.row)}
+                items={discItems(drivers, { mode, covers: driverCovers, value: (r) => r.points, text: (r) => `${r.points}점` })} />
           {driverChamp && (
             <LeaderCard
               tag={driverTag} name={driverChamp.track ?? driverChamp.artist}

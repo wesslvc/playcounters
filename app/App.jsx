@@ -11,6 +11,7 @@ import Radio from './Radio';
 import Recs from './Recs';
 import Picker from './Picker';
 import { Seg } from './ui';
+import Dock from './Dock';
 import { invalidate } from './data';
 
 const TABS = [
@@ -48,21 +49,6 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString('ko-KR');
 }
 
-/** Wordmark: four bars and the name, in ink. */
-function Logo() {
-  const bars = [[0, 9, 0.35], [5, 14, 0.6], [10, 18, 1], [15, 6, 0.35]];
-  return (
-    <span className="logo" aria-label="playcounters">
-      <svg viewBox="0 0 19 18" aria-hidden="true">
-        {bars.map(([x, h, o]) => (
-          <rect key={x} x={x} y={18 - h} width="3.2" height={h} rx="1.6" fill="currentColor" opacity={o} />
-        ))}
-      </svg>
-      playcounters
-    </span>
-  );
-}
-
 /**
  * The one app: chart, championship, replay, records and playlists are readings of
  * the same plays, so they share one header, one source and kind, one sync,
@@ -77,7 +63,7 @@ export default function App({ initialTab = 'chart' }) {
   // ran, so the calibrated figure is the closer one. The server answers with
   // recorded numbers anyway when there is nothing calibrated to apply.
   const [estimate, setEstimate] = useState(true);
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState('dark');
   const [me, setMe] = useState(null);
   const [calendar, setCalendar] = useState(null);
   const [version, setVersion] = useState(0);
@@ -92,8 +78,7 @@ export default function App({ initialTab = 'chart' }) {
   const [seasonYear, setSeasonYear] = useState(null);
 
   useEffect(() => {
-    setTheme(document.documentElement.dataset.theme
-      || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+    setTheme(document.documentElement.dataset.theme || 'dark');
     const pop = () => setTab(tabForPath(location.pathname));
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
@@ -108,14 +93,6 @@ export default function App({ initialTab = 'chart' }) {
   }
 
   const closeDetail = useCallback(() => setDetail(null), []);
-  // the tab strip scrolls on a phone: keep the tab that's open in sight
-  const tabsEl = useRef(null);
-  useEffect(() => {
-    const el = tabsEl.current?.querySelector('[aria-current="page"]');
-    const box = tabsEl.current;
-    if (el && box) box.scrollTo({ left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
-  }, [tab]);
-
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
     const root = document.documentElement;
@@ -192,19 +169,9 @@ export default function App({ initialTab = 'chart' }) {
       <header className="top">
         <div className="top-in">
           <div className="top-row">
-            <a className="logo-link" href="/" onClick={(e) => { e.preventDefault(); go('chart'); }}>
-              <Logo />
+            <a className="s-logo" href="/" onClick={(e) => { e.preventDefault(); go('chart'); }}>
+              <img src="/icon-192.png" alt="" />playcounters
             </a>
-            <nav className="tabs tabs-desktop" aria-label="보기">
-              {TABS.map(([k, label, path]) => (
-                <a
-                  key={k} href={path} aria-current={tab === k ? 'page' : undefined}
-                  onClick={(e) => { e.preventDefault(); go(k); }}
-                >
-                  {label}
-                </a>
-              ))}
-            </nav>
             <div className="top-side">
               <button
                 className="sync" onClick={() => refresh()} disabled={syncing}
@@ -216,11 +183,6 @@ export default function App({ initialTab = 'chart' }) {
               <a className={`connect-link${conn?.appleExpired || conn?.ytmExpired ? ' warn' : ''}`} href="/connect" title="서비스 연동 관리">
                 {conn?.appleExpired || conn?.ytmExpired ? '연동 만료' : '연동'}
               </a>
-              <button className="icon-btn theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? '라이트 모드' : '다크 모드'} title={theme === 'dark' ? '라이트 모드' : '다크 모드'}>
-                {theme === 'dark'
-                  ? <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-                  : <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.2 12.6A6 6 0 0 1 7.4 4.8a6.2 6.2 0 1 0 7.8 7.8z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>}
-              </button>
               <div className="menu-wrap">
                 {menu && <button className="scrim" aria-hidden="true" tabIndex={-1} onClick={() => setMenu(false)} />}
                 <button className="icon-btn" aria-label="메뉴" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
@@ -233,7 +195,7 @@ export default function App({ initialTab = 'chart' }) {
                     <a role="menuitem" href="/import">과거 기록 가져오기</a>
                     <a role="menuitem" href="/exif">필름곳간 프레임</a>
                     <button role="menuitem" onClick={() => { toggleTheme(); setMenu(false); }}>
-                      {theme === 'dark' ? '라이트 모드' : '다크 모드'}
+                      {theme === 'dark' ? '밝은 화면' : '어두운 화면'}
                     </button>
                     <a role="menuitem" href="/api/auth/logout" className="danger">로그아웃</a>
                   </div>
@@ -241,16 +203,6 @@ export default function App({ initialTab = 'chart' }) {
               </div>
             </div>
           </div>
-          <nav className="tabs tabs-mobile" aria-label="보기" ref={tabsEl}>
-            {TABS.map(([k, label, path]) => (
-              <a
-                key={k} href={path} aria-current={tab === k ? 'page' : undefined}
-                onClick={(e) => { e.preventDefault(); go(k); }}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
         </div>
       </header>
 
@@ -282,16 +234,15 @@ export default function App({ initialTab = 'chart' }) {
 
       <Detail target={detail} source={src} estimate={estimate && calibrated} onClose={closeDetail} />
 
-      <footer className="foot">
-        <div className="foot-in">
-          <span>playcounters</span>
-          <nav className="foot-links">
-            <a href="/connect">연동 센터</a>
-            <a href="/import">기록 가져오기</a>
-            <a href="/exif">필름곳간</a>
-          </nav>
-        </div>
+      <footer className="pc-foot">
+        <span className="pc-foot-l">
+          <a href="/connect">연동 센터</a>
+          <a href="/import">기록 가져오기</a>
+          <a href="/exif">필름곳간</a>
+        </span>
+        <span className="s-ver">SEORISAE UI 1.0</span>
       </footer>
+      <div className="pc-dock"><Dock items={TABS} value={tab} onPick={go} label="보기" /></div>
     </div>
   );
 }

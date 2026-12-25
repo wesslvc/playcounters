@@ -1,8 +1,10 @@
 import './globals.css';
+import './seorisae-ui.css';
+import './seorisae.css';
 
 export const metadata = {
   title: 'playcounters',
-  description: 'Spotify 재생 기록을 실시간으로 모아 순위로 보여줍니다.',
+  description: 'Spotify, Apple Music, YouTube Music에서 들은 기록을 모아 차트와 연말결산으로 보여 줍니다.',
   // Saved to the home screen it opens full screen, under its own name.
   appleWebApp: { capable: true, title: 'playcounters', statusBarStyle: 'default' },
 };
@@ -11,32 +13,27 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F6F6F4' },
-    { media: '(prefers-color-scheme: dark)', color: '#0B0B0C' },
-  ],
+  themeColor: '#101113',
 };
 
-/**
- * Applied before the first paint. Left to an effect it would run after the
- * page had already rendered in the wrong palette, which reads as a flash of
- * white on every load for anyone using dark mode. No stored choice means the
- * attribute stays unset and the CSS follows the system preference.
- */
-const THEME_SCRIPT = `try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}`;
+/** 첫 그림보다 먼저 화면 색을 정한다. 고른 적이 없으면 어두운 화면이다. */
+const THEME_SCRIPT = `var t;try{t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t==='light'?'light':'dark'`;
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko">
+    <html lang="ko" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="" />
         <link
           rel="stylesheet"
-          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+          href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <p className="s-ver page-ver">SEORISAE UI 1.0</p>
+      </body>
     </html>
   );
 }

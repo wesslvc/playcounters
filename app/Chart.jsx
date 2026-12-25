@@ -11,7 +11,9 @@ import { useGenres, seedGenres } from './useGenres';
 import { useCovers, coverOf } from './useCovers';
 import Trend from './Trend';
 import Picker from './Picker';
-import { Seg, Cover, Stat, Delta, Count, dayLabel } from './ui';
+import { Seg, Cover, Stat, Delta, dayLabel } from './ui';
+import Disc from './Disc';
+import { discItems } from './discItems';
 
 const SORTS = [
   ['plays', '재생 횟수', '회'],
@@ -134,47 +136,6 @@ function Strip({ days, item, color }) {
       {Array.from({ length: cells }, (_, i) => (
         <i key={i} style={on.has(i) ? { background: color, opacity } : undefined} />
       ))}
-    </div>
-  );
-}
-
-/**
- * The window's top three. The leader gets the room — artwork large, title
- * set big — and second and third sit under it, the way a chart's number one
- * is announced rather than listed.
- */
-function TopThree({ rows, ranks, mode, covers, sort, unit, onSelect, isEst }) {
-  if (rows.length < 3) return null;
-  const [first, ...rest] = rows.slice(0, 3);
-  const target = (r) => ({ artist: r.artist, track: r.track ?? null, artist_key: r.artist_key, track_key: r.track_key ?? null });
-  const img = coverOf(covers, mode, first);
-  return (
-    <div className="top3">
-      <button className="no1" onClick={() => onSelect(target(first))}>
-        <span className="no1-bg" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true" />
-        <Cover src={img} size={132} round={mode === 'artists'} />
-        <span className="no1-text">
-          <span className="no1-k">
-            {ranks[0] === 1 ? '1위' : `${ranks[0]}위`}
-          </span>
-          <b>{first.track ?? first.artist}</b>
-          {first.track && <span className="no1-a">{artistLine(first)}</span>}
-          <span className="no1-v">{sort === 'minutes' ? <>{fmt(first[sort], sort)}</> : <Count value={first[sort]} />}<small>{sort === 'minutes' ? '' : unit}</small></span>
-        </span>
-      </button>
-      <div className="runners">
-        {rest.map((r, i) => (
-          <button key={rowKey(r)} className="runner wash" style={washStyle(r)} onClick={() => onSelect(target(r))}>
-            <span className="runner-rk">{ranks[i + 1]}</span>
-            <Cover src={coverOf(covers, mode, r)} size={52} round={mode === 'artists'} />
-            <span className="runner-text">
-              <b>{r.track ?? r.artist}</b>
-              <span>{r.track ? artistLine(r) : `${Number(r.days)}일`}</span>
-            </span>
-            <span className="runner-v">{fmt(r[sort], sort)}<small>{sort === 'minutes' ? '' : unit}</small></span>
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -411,8 +372,6 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
           </div>
           <p className="hero-k">{rangeLabel(sel, cal)}</p>
           <h1 className="hero-t">{rangeTitle(sel)}</h1>
-        </div>
-        <div className="chart-header-stats">
           <div className="stats">
             <Stat value={s ? s.plays.toLocaleString() : '—'} label="재생" />
             <Stat value={s ? Math.round(s.minutes / 60).toLocaleString() : '—'} label="시간" />
@@ -420,6 +379,10 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
             <Stat value={s ? s.days.toLocaleString() : '—'} label="들은 날" />
           </div>
         </div>
+        <Disc
+          label={`${rangeTitle(sel)} 순위`} onPick={(x) => onSelect(target(x.row))}
+          items={discItems(rows, { mode, covers, value: (r) => r[sort], text: (r) => `${fmt(r[sort], sort)}${sort === 'minutes' ? '' : unit}` })}
+        />
       </div>
 
       <div className="chart-body">
@@ -460,11 +423,6 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
                   <button className="linkish" onClick={() => setSort('days')}>들은 날로 보기</button>
                 </p>
               )}
-              {showCount && (
-                <TopThree rows={rows} ranks={ranks} mode={mode} covers={covers} sort={sort} unit={unit}
-                          onSelect={onSelect} isEst={isEst} />
-              )}
-
               <div className="legend">
                 <span>{prevRank ? '직전 기간 대비' : ''}</span>
                 <span>{s ? `${rows.length.toLocaleString()} / ${s.items.toLocaleString()}` : ''}</span>

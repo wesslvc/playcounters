@@ -60,7 +60,7 @@ export function ListenCalendar({ calendar, source, estimate, onSelect }) {
   const picked = day ? plays.get(day) ?? 0 : null;
 
   return (
-    <>
+    <section className="pat">
       <Section title="청취 달력" sub={`${year}년 ${active}일 · ${total.toLocaleString()}회`}>
         {years.length > 1 && <Seg size="sm" label="연도" options={years.slice(0, 4).map((y) => [y, String(y)])} value={year} onChange={(y) => { setYear(y); setDay(null); }} />}
       </Section>
@@ -71,7 +71,7 @@ export function ListenCalendar({ calendar, source, estimate, onSelect }) {
         <div className="cal" style={{ gridTemplateColumns: `repeat(${weeks}, 1fr)` }}>
           {cells.map((d, i) => (d ? (
             <button key={d} className="cal-d" data-l={level(plays.get(d) ?? 0)} aria-pressed={day === d}
-                    title={`${d} · ${(plays.get(d) ?? 0).toLocaleString()}회`} onClick={() => setDay(d === day ? null : d)} />
+                    data-tip={`${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일|${(plays.get(d) ?? 0).toLocaleString()}회`} onClick={() => setDay(d === day ? null : d)} />
           ) : <i key={`p${i}`} />))}
         </div>
         <div className="cal-legend"><span>적게</span>{[0, 1, 2, 3, 4, 5].map((l) => <i key={l} data-l={l} />)}<span>많이</span></div>
@@ -85,7 +85,7 @@ export function ListenCalendar({ calendar, source, estimate, onSelect }) {
                 <li key={`${t.artist_key}|${t.track_key}`}>
                   <button onClick={() => onSelect(target(t))}>
                     <span className="cal-rk">{i + 1}</span>
-                    <Cover src={coverOf(covers, 'tracks', t)} size={40} />
+                    <Cover src={coverOf(covers, 'tracks', t)} of={t} size={40} />
                     <span className="cal-nm"><b>{t.track}</b><small>{t.artist}</small></span>
                     <em>{t.plays.toLocaleString()}회</em>
                   </button>
@@ -95,7 +95,7 @@ export function ListenCalendar({ calendar, source, estimate, onSelect }) {
           )}
         </div>
       )}
-    </>
+    </section>
   );
 }
 
@@ -127,7 +127,7 @@ export function ListenClock({ source, estimate, onSelect }) {
   const hourLabel = (h) => `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}시`;
 
   return (
-    <>
+    <section className="pat">
       <Section title="언제 듣나" sub={`가장 많이 듣는 때 · ${WEEKDAYS[peakD]}요일, ${hourLabel(peakH)}`} />
       <div className="clock">
         <div className="clock-grid">
@@ -138,7 +138,7 @@ export function ListenClock({ source, estimate, onSelect }) {
               <span className="clock-d">{WEEKDAYS[d - 1]}</span>
               {Array.from({ length: 24 }, (_, h) => (
                 <button key={h} className="clock-c" data-l={level(grid.get(`${d}|${h}`) ?? 0)} aria-pressed={shown === h}
-                        title={`${WEEKDAYS[d - 1]} ${hourLabel(h)} · ${(grid.get(`${d}|${h}`) ?? 0).toLocaleString()}회`}
+                        data-tip={`${WEEKDAYS[d - 1]}요일 ${hourLabel(h)}|${(grid.get(`${d}|${h}`) ?? 0).toLocaleString()}회`}
                         onClick={() => setHour(h)} />
               ))}
             </div>
@@ -146,11 +146,11 @@ export function ListenClock({ source, estimate, onSelect }) {
         </div>
         {song && (
           <button className="clock-song" onClick={() => onSelect(target(song))}>
-            <Cover src={coverOf(covers, 'tracks', song)} size={48} />
+            <Cover src={coverOf(covers, 'tracks', song)} of={song} size={48} />
             <span><small>{hourLabel(shown)}의 노래</small><b>{song.track}</b><em>{song.artist} · 이 시간에 {Number(song.plays).toLocaleString()}회</em></span>
           </button>
         )}
       </div>
-    </>
+    </section>
   );
 }

@@ -372,7 +372,7 @@ function Versus({ target, source, estimate, career, mine }) {
     return (
       <div className="vs-pick">
         <div className="vs-pick-me">
-          <Cover src={coverOf(covers, mode, target)} size={44} round={!isTrack} />
+          <Cover src={coverOf(covers, mode, target)} of={target} size={44} round={!isTrack} />
           <span><small>도전자를 고르세요</small><b>{name(target)}</b></span>
         </div>
         <input className="vs-input" value={q} autoFocus enterKeyHint="go"
@@ -385,7 +385,7 @@ function Versus({ target, source, estimate, career, mine }) {
             {shown.map((h) => (
               <li key={`${h.artist_key}|${h.track_key}`}>
                 <button onClick={() => setOther(h)}>
-                  <Cover src={coverOf(covers, mode, h)} size={40} round={!isTrack} />
+                  <Cover src={coverOf(covers, mode, h)} of={h} size={40} round={!isTrack} />
                   <span className="nm"><b>{name(h)}</b>{h.track && <span>{h.artist}{h.versions > 1 ? ` · 같은 제목 ${h.versions - 1}개 묶음` : ''}</span>}</span>
                   {h.plays != null && <em>{h.plays.toLocaleString()}회</em>}
                 </button>
@@ -463,7 +463,7 @@ function Versus({ target, source, estimate, career, mine }) {
   const picB = coverOf(covers, mode, other);
   const side = (t, pic, score, me) => (
     <div className="vs-side" data-lead={lead === me || undefined}>
-      <Cover src={pic} size={76} round={!isTrack} />
+      <Cover src={pic} of={t} size={76} round={!isTrack} />
       <b>{name(t)}</b>
       {t.track && <small>{artistLine(t)}</small>}
       <strong>{theirs ? score : '–'}</strong>
@@ -588,7 +588,7 @@ export default function Detail({ target, source, estimate, onClose }) {
         {pic && <span className="sheet-hero-bg" aria-hidden="true" style={{ backgroundImage: `url(${pic})` }} />}
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
-          <Cover src={pic} size={96} round={!target.track} />
+          <Cover src={pic} of={target} size={96} round={!target.track} />
           <div className="sheet-title">
             <b>{target.track ?? target.artist}</b>
             {target.track && <span>{artistLine(target)}</span>}
@@ -619,13 +619,13 @@ export default function Detail({ target, source, estimate, onClose }) {
         {s && (
           <>
             <div className="stats compact">
-              <Stat value={est + s.plays.toLocaleString()} label="재생" />
               <Stat value={est + (hours >= 1 ? `${hours.toFixed(1)}h` : `${s.minutes}분`)} label="시간" />
-              <Stat value={s.days.toLocaleString()} label="들은 날" />
               <Stat value={s.weeks.toLocaleString()} label="들은 주" />
+              <Stat value={`${(s.plays / Math.max(1, s.days)).toFixed(1)}회`} label="들은 날 평균" />
+              <Stat value={`${Math.round(Number(best?.plays ?? 0)).toLocaleString()}회`} label="하루 최다" />
             </div>
             <DailyChart daily={data.daily} />
-            <p className="note">최다 {dayLabel(best?.day)} · {est}{Math.round(Number(best?.plays ?? 0)).toLocaleString()}회</p>
+            <p className="note">가장 많이 들은 날은 {dayLabel(best?.day)}</p>
           </>
         )}
         </div>

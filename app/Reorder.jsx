@@ -98,7 +98,7 @@ const Row = memo(function Row({ s, j, moved, prev, group, tag, hot, offset, lift
           {j + 1}
           {moved !== 0 && <small data-up={moved > 0 || undefined} data-down={moved < 0 || undefined}>{moved > 0 ? '▲' : '▼'}{Math.abs(moved)}</small>}
         </span>
-        <Cover src={s.image} size={36} />
+        <Cover src={s.image} of={s} size={36} />
         <span className="ro-nm">
           <b>{s.track}</b>
           <small>

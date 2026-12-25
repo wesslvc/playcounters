@@ -43,7 +43,7 @@ function Headline({ it, covers, onOpen }) {
       <span className="radio-hero-tag">{it.title}</span>
       <span className="radio-hero-text">{it.text}</span>
       <span className="radio-hero-foot">
-        <Cover src={pic} size={56} round={kind === 'artists'} />
+        <Cover src={pic} of={t} size={56} round={kind === 'artists'} />
         <span className="radio-hero-detail">{it.detail}</span>
         {it.stat && (
           <span className="radio-hero-stat"><b>{it.stat.value}</b>{it.stat.unit && <small>{it.stat.unit}</small>}</span>

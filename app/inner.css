@@ -1,0 +1,220 @@
+/* 안쪽 화면의 규칙 — Geogl3 css/inner.css와 같은 말을 쓴다.
+   1) 면은 한 겹이다. 면 위에 면을 또 올리지 않는다.
+   2) 줄은 끝까지 찬다. 빈 칸을 남기지 않는다.
+   3) 숫자가 먼저, 이름은 흐리게.
+   4) 색은 데이터에만. 색 옆에는 늘 이름이 있다. */
+:root:root { --c1:#5f92f0; --c2:#2fae7d; --c3:#c98f28; --c4:#e8705a; --c5:#9b7be6; --c6:#2fa3bd; --c7:#b5815a; --c8:#80858e; --track:#25282c; --viz:#8f86f0 }
+:root[data-theme="light"][data-theme] { --c1:#3f74dc; --c2:#1f9468; --c3:#b97d10; --c4:#d4573f; --c5:#8460d8; --c6:#0888a8; --c7:#96653f; --c8:#6d727b; --track:#e6e4de; --viz:#6a5fd6 }
+
+/* 말풍선 */
+.pc-tip { position:fixed; z-index:200; left:0; top:0; display:flex; flex-direction:column; width:max-content; max-width:240px; padding:8px 13px 9px; border-radius:14px; background:var(--s-btn); color:var(--s-on-btn); font-size:13px; line-height:1.4; text-align:center; pointer-events:none; opacity:0; transition:opacity .15s }
+.pc-tip[data-on="1"] { opacity:1 } .pc-tip b { font-weight:650 } .pc-tip span:empty { display:none } .pc-tip span { opacity:.68; font-variant-numeric:tabular-nums }
+
+/* 표지 — 없으면 그 곡의 그림 */
+.cover { border-radius:max(10px, 18%) } .cover::after { box-shadow:none }
+.cover.art { background:var(--c); color:rgba(20,20,24,.72) }
+.cover.art svg { position:absolute; inset:0; width:100%; height:100% } .cover.art img { position:relative }
+.cover.round { border-radius:50% }
+
+/* 번짐은 걷고, 누를 수 있는 줄은 올렸을 때만 밝아진다 */
+.wash, .rr-card.wash, :root[data-theme] .wash, :root[data-theme] .rr-card.wash { background-image:none }
+.ranks li, .live-top li, .proj-list li, .lead-list li, .award-rest > li, .season-row, .gp-cal-row, .season-cols, .gp-cols, .held li, .held, .vs-rows li, .classif li, .f1-tabs, .daychart, .proj, .lead-note, .clock-song, .rec-panel-toggle { border:0 !important }
+.sec { margin:64px 0 18px } .sec h2 { font-size:21px; font-weight:650; letter-spacing:-.04em } .sec p { color:var(--s-ink-3) }
+:is(.season-panel, .live-card, .yr-card, .cal-wrap, .clock, .rr-card, .yr-end, .award, .rec-box, .spot, .trend-box, .recs-placeholder, .chart-card, .gp-link) { border:0 !important; background:var(--s-rise); border-radius:26px; box-shadow:none }
+.season-panel, .yr-card { padding:24px }
+.season-panel-head h2, .live-head b, .proj-top b, .radio-sec h2 { font-size:17px; font-weight:650; letter-spacing:-.035em }
+.season-panel-head p { color:var(--s-ink-3) }
+
+/* ── 순위 줄 ── */
+.row { grid-template-columns:26px 48px minmax(0,1fr) 104px; gap:0 16px; padding:12px 14px; width:calc(100% + 28px); margin:0 -14px; border-radius:20px }
+.ranks .row > .cover:not([style*="52px"]) { width:48px !important; height:48px !important }
+.ranks .row > .rk, .ranks .row > .cover { grid-row:1 / span 2 }
+.rk { text-align:center; font-weight:550 } .rk[data-top] { font-weight:700 }
+.val { font-weight:650 }
+.meter { grid-column:3; height:5px; margin-top:8px; background:var(--track) } .meter, .meter i { border-radius:9px }
+.strip { grid-column:3; margin-top:8px }
+.row-srcs { grid-column:4; grid-row:2; justify-content:flex-end; margin-top:3px } .srcs { gap:9px } .src { font-size:13px; font-weight:500; color:var(--s-ink-3) } .src svg { width:12px; height:12px; opacity:.85 }
+.legend { padding:18px 0 8px; font-size:13px } .legend:has(> span:first-child:empty) { justify-content:flex-end }
+.caveat { margin:14px 0 0; padding:0; background:none; color:var(--s-ink-3) } .caveat .linkish { color:var(--s-ink-2) }
+.btn.ghost { height:44px; padding:0 22px; font-weight:600 }
+.ranks.compact .row { grid-template-columns:24px 40px minmax(0,1fr) auto; padding:9px 14px }
+
+/* ── 차트 옆 ── */
+.chart-aside { display:flex; flex-direction:column; gap:10px }
+.highlights { gap:10px !important } .highlights > div { background:var(--s-rise); padding:16px 18px }
+.highlights dt, .highlights dd span { font-size:13px; color:var(--s-ink-3) } .highlights dd b { font-size:18px; font-weight:650; letter-spacing:-.035em }
+.as { display:grid; gap:10px } .as-box { padding:20px; border-radius:26px; background:var(--s-rise) }
+.as-box h3 { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:15px; font-weight:650; letter-spacing:-.03em } .as-box h3 span { font-size:13px; font-weight:450; color:var(--s-ink-3); letter-spacing:-.01em }
+.as-cols + h3 { margin-top:26px }
+.as-cols { display:flex; gap:4px; height:132px; margin-top:16px } .as-cols.week { height:92px } .as-cols.many { gap:2px }
+.as-cols > * { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:7px; padding:0; border:0; background:none; color:var(--s-ink-3); font:inherit }
+.as-cols i { flex:1; min-height:0; display:flex; align-items:flex-end; justify-content:center } .as-cols u { display:block; width:100%; max-width:26px; border-radius:7px 7px 3px 3px; background:var(--s-line-2); text-decoration:none; transition:background .15s, height .7s var(--s-ease) } .as-cols.many u { border-radius:3px 3px 1px 1px }
+.as-cols > *:hover u { background:var(--s-ink-3) } .as-cols > [data-top] u { background:var(--s-ink) } .as-cols > [data-top] small { color:var(--s-ink) }
+.as-cols small { height:16px; font-size:13px; line-height:16px; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums }
+.as-ring { position:relative; width:168px; margin:18px auto 16px } .as-ring svg { display:block; transform:rotate(-90deg) } .as-ring circle { transition:opacity .15s } .as-ring svg:hover circle:not(:hover) { opacity:.35 }
+.as-ring > span { position:absolute; inset:24px; display:grid; place-content:center; text-align:center; pointer-events:none } .as-ring b { font-size:27px; font-weight:650; letter-spacing:-.05em; line-height:1.1 } .as-ring small { font-size:14px; font-weight:500; color:var(--s-ink-3) } .as-ring em { font-style:normal; font-size:13px; color:var(--s-ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:110px }
+.as-box li > * { display:grid; grid-template-columns:10px minmax(0,1fr) auto; gap:10px; align-items:center; width:100%; padding:7px 8px; border:0; border-radius:12px; background:none; color:var(--s-ink-2); font:inherit; font-size:14px; text-align:left } .as-box li > button { cursor:pointer } .as-box li > button:hover { background:var(--s-soft); color:var(--s-ink) }
+.as-box ul { margin:0 -8px -8px } .as-box li i { width:10px; height:10px; border-radius:4px } .as-box li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .as-box li b { font-weight:600; color:var(--s-ink); font-variant-numeric:tabular-nums }
+@media (min-width:960px) { .chart-aside { position:sticky; top:20px; align-self:start } }
+@media (min-width:600px) and (max-width:959px) { .as { grid-template-columns:1fr 1fr } }
+
+/* ── 챔피언십 ── */
+.season-status > span { font-size:14px; padding:5px 13px }
+.leader-cover { border:0 !important; box-shadow:none !important } .leader-id { align-items:center }
+.leader-stats { margin-top:14px !important }
+.live-card { padding:26px 28px } .live-head { margin-bottom:16px } .live-round { font-weight:500; letter-spacing:0 }
+.live-grid { gap:18px 56px !important } .live-col, .proj { padding:0 !important }
+.live-top { grid-template-columns:22px 40px minmax(0,1fr) auto; gap:4px 14px } .proj-list { grid-template-columns:22px 40px minmax(0,1fr) auto auto; gap:4px 14px }
+.live-top li, .proj-list li, .live-top li.wash { padding:8px 10px; margin:0 -10px; border-radius:16px } .live-pos, .proj-pos { font-weight:600; text-align:center }
+.live-plays { font-weight:600; color:var(--s-ink) } .proj-top { min-height:32px; align-items:center }
+.proj-settle { padding:14px 0 0; margin-top:8px; background:none; font-weight:500; color:var(--s-ink-2) } .proj-settle b { color:var(--s-ink); font-weight:650 }
+.mv { min-width:30px; text-align:right; font-size:13px }
+.proj-pts { min-width:84px; font-weight:650 } .proj-pts em { font-weight:600; font-size:13px }
+.f1-tabs { gap:4px; margin:0 0 6px } .f1-tabs button, .f1-tabs button[aria-selected=true] { margin:0; padding:6px 13px; border:0; border-radius:99px; font-size:14px; font-weight:550 } .f1-tabs button[aria-selected=true] { background:var(--s-press) }
+.f1-tabs:not(.compact) { margin-left:-6px }
+.chart-grid { stroke:var(--s-line); stroke-dasharray:none } .chart-ytext { font-weight:450 } .chart-end { font-size:13px; font-weight:550; fill:var(--s-ink-2); font-family:inherit }
+.sc-info { min-height:58px; padding:10px 0 0; border-radius:0; background:none } .sc-info > i { width:5px; border-radius:9px }
+.sc-info-who b, .sc-info-fig b { font-weight:650 } .chart-key { gap:4px 18px; margin-top:8px } .chart-key li { padding:0; background:none; font-weight:500 } .chart-key li[data-lead] { font-weight:650 } .chart-key i { width:10px; height:10px; border-radius:4px }
+.chart-wrap:has(.chart-end) + .chart-key { display:none }
+.season-list { grid-template-columns:24px minmax(0,1fr) auto 52px 36px 46px 50px 38px 10px; gap:2px 10px }
+.season-cols { padding:0 10px 6px; font-weight:450 } .season-cols span:nth-child(2) { padding-left:50px } .season-cols span:nth-child(3) { text-align:left !important }
+.season-row { padding:9px 10px; border-radius:18px } .season-row:hover, .gp-cal-row:hover { background-color:var(--s-soft) }
+.season-row .pos { text-align:center; font-weight:550 } .season-row[data-tier] .pos { color:var(--s-ink); font-weight:700 }
+.season-row .cell-pt { font-weight:650 } .pts-bar { height:5px; border-radius:9px; background:var(--track) } .pts-bar i { border-radius:9px }
+.cell-form { display:flex; gap:4px } .cell-form i { display:grid; place-items:center; width:24px; height:24px; border-radius:8px; font-style:normal; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; background:var(--s-soft); color:var(--s-ink-3) }
+.cell-form i[data-r="1"] { background:var(--s-ink); color:var(--s-bg) } .cell-form i[data-r="2"] { background:var(--s-line-2); color:var(--s-ink) }
+.cell-form i[data-r="0"] { background:none } .cell-form i[data-r="0"]::after { content:""; width:5px; height:5px; border-radius:50%; background:var(--s-line-2) }
+.season-row:hover .cell-form i[data-r="3"] { background:var(--s-press) }
+.gp-cal { grid-template-columns:32px 40px minmax(0,1fr) auto 10px; gap:2px 8px } .gp-cal-row { padding:8px 10px; border-radius:18px } .gp-cols { padding:0 10px 6px; font-weight:450 } .gp-cols span:nth-child(3) { padding-left:46px }
+.gp-rd { font-weight:500; font-size:13px } .gp-mo { font-weight:550 } .gp-pt { font-weight:550 }
+.gp-history-wrap { padding:6px 10px 14px } .leaders-box, .gp-history { padding:0; background:none } .lead-strip { height:14px } .lead-strip i { border-radius:5px } .lead-axis { margin-bottom:6px }
+.review { border:0; border-radius:26px; background:var(--s-rise); padding:26px 28px } .review-head span { color:var(--s-ink-3); font-size:14px; font-weight:450; letter-spacing:0; text-transform:none } .review-head b { font-size:21px; font-weight:650 }
+.review-tile { padding:0; border:0; background:none; border-radius:0 } .review-tile b { font-weight:650 } .review-tile small { font-weight:450 } .review-tiles { gap:22px 16px } .review-line { -webkit-mask-image:none; mask-image:none }
+@media (min-width:1100px) { .season-board { grid-template-columns:minmax(0,1.72fr) minmax(0,1fr) !important; gap:14px !important } .season-panel + .season-panel { margin-top:14px } }
+
+/* ── 라디오 ── */
+.radio-sec { margin-top:44px } .radio-sec h2::after { display:none } .radio-sec h2 span { font-weight:500 }
+.radio-grid { display:flex; flex-wrap:wrap; gap:12px } .radio-grid > * { flex:1 1 320px; width:auto } .radio-grid > .rr-duel, .radio-grid > .rr-odds { flex-basis:480px }
+.rr-card { padding:20px } button.rr-card:hover:not(:disabled) { background:var(--s-soft) }
+.rr-tag { font-weight:450; font-size:13px } .rr-text { font-weight:600; font-size:15px } .rr-detail, .rr-paceline { color:var(--s-ink-3) } .rr-stat b { font-weight:650 }
+.rr-stat { max-width:96px } .rr-solo { gap:16px } .rr-solo .rr-detail, .rr-paceline { font-size:14px } .rr-paceline { word-break:keep-all }
+.rr-vs { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:20px; align-items:center }
+.rr-id { display:flex; align-items:center; gap:14px; min-width:0 } .rr-id > span:last-child { min-width:0 } .rr-side.r .rr-id { flex-direction:row-reverse } .rr-side .cover { margin:0 } .rr-name, .rr-pos { display:block } .rr-name { font-size:15px }
+.rr-pace { margin-top:14px; white-space:nowrap } .rr-pace b, .rr-mid b { font-weight:650 } .rr-bar { height:6px; border-radius:9px; background:var(--track) } .rr-bar i { border-radius:9px }
+.rr-mid { padding:0 } .rr-mid small { font-size:13px } .rr-drift { font-weight:500; font-size:13px }
+.radio-chan { padding:14px 18px; border-radius:22px } .radio-chan b { font-weight:600 }
+.radio-chan span { font-size:13px } .radio-hero { border-radius:28px } .radio-hero-foot { padding-top:0 }
+.radio-groups { gap:4px } .radio-groups .chip { height:36px; background:none } .radio-groups .chip[aria-pressed="true"] { background:var(--s-press); color:var(--s-ink) }
+
+/* ── 기록 ── */
+.awards-jump .chip { height:40px } .awards-jump .chip small { margin-left:6px; font-size:13px; font-weight:500; opacity:.55 }
+.award-group { margin-top:28px } .award-group-sub { color:var(--s-ink-3) }
+.awards { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; align-items:stretch } .awards > * { grid-column:span 2 }
+.awards > :last-child:nth-child(3n+1) { grid-column:span 6 } .awards > :last-child:nth-child(3n+2), .awards > :nth-last-child(2):nth-child(3n+1) { grid-column:span 3 }
+.award { padding:24px 24px 16px } .award header h3 { font-weight:650 } .award header p { font-size:13px } .award-v { font-weight:650; font-size:30px } .award-nm b { font-weight:600 } .award-when { font-size:13px }
+.award-rest { margin:10px -10px 0 } .award-rest > li > button { padding:9px 10px; border-radius:12px } .award-rest > li > button:hover { background:var(--s-press) } .award-rest > li > button:hover .award-rest-nm { text-decoration:none } .award-rest-nm { font-weight:550 } .award-place { font-weight:500 }
+.award[data-key="fastest_50"] :is(.award-tag, .award-v) { color:inherit }
+.award-wait { margin-top:32px } .award-wait > b { font-size:14px; font-weight:500; color:var(--s-ink-3) } .award-wait ul { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:18px 28px; margin-top:14px }
+.award-wait span { display:block; font-size:15px; font-weight:550; color:var(--s-ink-2) } .award-wait small { display:block; margin-top:2px; font-size:13px; line-height:1.5; color:var(--s-ink-3) }
+.club-ranks .row { grid-template-columns:26px 48px minmax(0,1fr) auto } .club-ranks .rk, .club-ranks .cover { grid-row:auto !important }
+.club-lead .cover { border:0; box-shadow:none }
+.patterns-grid { display:grid; grid-template-columns:1fr !important; gap:56px; margin-top:32px } .pat .sec { margin-top:0 }
+.cal-wrap, .clock { padding:24px } .cal-months, .cal { gap:3px } .cal-months { margin-bottom:8px } .cal > i, .cal-d { border-radius:4px } .cal-legend { margin-top:14px } .cal-legend i { border-radius:3px }
+.clock-grid { gap:3px } .clock-c { border-radius:6px; aspect-ratio:1.35 } .clock-song { margin-top:18px; padding:0 } .clock-d { font-weight:450 }
+.cal-day { padding:16px 24px; border-radius:22px; background:var(--s-rise) }
+
+/* ── 추천 ── */
+.recs-placeholder { padding:26px 28px } .recs-placeholder > b { font-size:17px; font-weight:650; letter-spacing:-.035em } .recs-placeholder > p { margin:4px 0 0; max-width:none }
+.rec-quick { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:18px 14px; margin-top:22px }
+.rec-quick button { position:relative; min-width:0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer } .rec-quick .cover { width:100% !important; height:auto !important; aspect-ratio:1; margin-bottom:9px; transition:opacity .15s }
+.rec-quick b, .rec-quick button > span:last-child { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .rec-quick b { font-size:14px; font-weight:600 } .rec-quick button > span:last-child { font-size:13px; color:var(--s-ink-3) }
+.rec-quick button:hover .cover { opacity:.82 } .rec-quick [aria-pressed="true"] .cover { outline:3px solid var(--s-ink); outline-offset:3px }
+.rec-quick [aria-pressed="true"]::before { content:""; position:absolute; z-index:1; right:8px; top:8px; width:24px; height:24px; border-radius:50%; background:var(--s-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 12.5 3.5 3.5L17 9'/%3E%3C/svg%3E") center/contain }
+.rec-box { padding:20px } .rec-hits { border:0; border-radius:20px; background:var(--s-soft); box-shadow:var(--s-pop) } .rec-hits button:hover:not(:disabled) { background:var(--s-press) }
+@media (min-width:900px) { .recs-results { margin-top:22px } }
+
+/* ── 리플레이 ── */
+.stats .stat, .yr-records .stat, .discover-big .stat { border:0 !important; padding-left:0 !important }
+.yr-abars li { border:0 } .yr-abars button { grid-template-columns:26px 44px minmax(0,1fr); gap:16px; padding:10px 14px; width:calc(100% + 28px); margin:0 -14px; border:0; border-radius:20px } .yr-abars .cover { width:44px !important; height:44px !important }
+.yr-abars-rk { font-weight:550 } .yr-abars li:nth-child(-n+3) .yr-abars-rk { color:var(--s-ink); font-weight:700 } .yr-abars-bar { height:5px; background:var(--track) }
+.yr-abars-top em { color:var(--s-ink-2) }
+.yr-pair .replay-no1 { padding:22px } .replay-no1 .cover { border:0; box-shadow:none } .replay-no1 b { font-weight:650 }
+.album .cover, .yr-mcard .yr-mcover { border-radius:20px } .album-rk { padding:3px 10px; border-radius:99px; background:rgba(16,17,19,.72); color:#f4f3f0; font-size:13px; font-weight:600; left:10px !important; top:10px !important }
+.album b, .yr-mcard b { font-size:15px; font-weight:600 } .album > span:last-child, .yr-mcard > span:last-child, .yr-mk { font-size:13px } .yr-mk { font-weight:450 }
+.yr-twelve { gap:26px 16px } .album-row { gap:26px 16px }
+.yr-months { height:210px; gap:10px } .yr-mbar { max-width:56px; border-radius:10px 10px 4px 4px; background:var(--s-line-2) } .yr-mcol em { margin-bottom:6px; font-style:normal; font-size:13px; font-weight:500; color:var(--s-ink-3); font-variant-numeric:tabular-nums } .yr-mcol:has([data-peak]) em { color:var(--s-ink) } .yr-mcol i { font-size:13px }
+.yr-dow i, .yr-clock path { transition:fill .15s } .yr-dow i { border-radius:8px 8px 3px 3px; background:var(--s-line-2) } .yr-dow i[data-peak] { background:var(--s-ink) } .yr-clock path { fill:var(--s-line-2) } .yr-clock path[data-peak] { fill:var(--s-ink) } .yr-dow > span { max-width:40px } .yr-dow b { font-size:13px; font-weight:450 }
+.yr-clock-h { font-size:11px }
+.yr-heat-key { font-size:13px } .yr-heat-key i { border-radius:3px }
+.yr-meter, .yr-genre-bar { height:6px; border-radius:9px; background:var(--track) } .yr-meter i, .yr-genre-bar i { border-radius:9px } .yr-genre:nth-child(1) .yr-genre-bar i { background:var(--c1) } .yr-genre:nth-child(2) .yr-genre-bar i { background:var(--c2) } .yr-genre:nth-child(3) .yr-genre-bar i { background:var(--c3) } .yr-genre:nth-child(4) .yr-genre-bar i { background:var(--c4) } .yr-genre:nth-child(5) .yr-genre-bar i { background:var(--c5) } .yr-genre-bar i { opacity:1 !important }
+.yr-big { font-weight:650 } .yr-records { row-gap:22px } .yr-end { padding:16px; gap:16px } .yr-end b { font-weight:600 } .yr-end em, .yr-end span span { font-size:13px } .yr-ends:has(> :only-child) { grid-template-columns:1fr }
+.pf-dot { display:inline-block; flex:none; width:10px; height:10px; border-radius:4px } .pf-list li { display:flex; align-items:center; gap:12px } .pf-nm { flex:1 }
+.pf-bar { height:14px !important; border-radius:99px } .pf-pct { font-weight:650 }
+.tower { padding:22px; border-radius:26px; background:var(--s-rise); color:var(--s-ink) } .tower-round { padding:5px 12px; border-radius:99px; background:var(--s-press); color:var(--s-ink); font-size:13px; font-weight:600; letter-spacing:0 } .tower-gp { font-size:15px; font-weight:600 }
+.tower-list button, .tower-list li { border-radius:14px } .tw-pos, .tw-pos[data-p] { background:none; color:var(--s-ink); font-weight:600 } .tw-team { border-radius:9px } .tower-list button { background:none !important } .tower-list button:hover { background:var(--s-soft) !important }
+.tw-block { border-radius:14px 14px 0 0; background:var(--s-press); color:var(--s-ink); font-weight:650 } .tower-foot { color:var(--s-ink-3); font-size:13px }
+.story-stage :is(.yr-card, .tower) { background:none } .story-stage .yr-mcol em { display:none }
+
+/* ── 곡 하나를 펼친 자리 ── */
+.sheet { background:var(--s-bg) } .sheet-hero { background:none; color:var(--s-ink) } .sheet-hero:has(.sheet-hero-bg) { color:#fff } .sheet-hero .cover { border:0; box-shadow:none }
+.sheet-title b { font-weight:650 } .sheet-hero .sheet-title :is(span, em) { color:var(--s-ink-3) } .sheet-hero:has(.sheet-hero-bg) .sheet-title :is(span, em) { color:rgba(255,255,255,.76) }
+.sheet-hero .icon-btn { background:var(--s-soft); color:var(--s-ink) } .sheet-hero:has(.sheet-hero-bg) .icon-btn { background:rgba(255,255,255,.16); color:#fff }
+.sheet-hero:not(:has(.sheet-hero-bg))::after { display:none } .sheet-hero .sheet-grip { background:var(--s-line-2) }
+.sheet-big { padding-top:6px; border:0 } .sheet-big > span, .sheet-big > span + span { padding:0; border:0 } .sheet-big b { font-weight:650 } .sheet-big small { font-weight:450; color:var(--s-ink-3) } .sheet-hero:has(.sheet-hero-bg) .sheet-big small { color:rgba(255,255,255,.72) }
+.sheet .stats.compact { gap:20px 10px; margin:6px 0 0 } .stats.compact .stat { padding:0 !important; border:0 !important; background:none; border-radius:0 } .stats.compact .stat b { font-weight:650 } .stats.compact .stat span { font-size:13px; color:var(--s-ink-3) }
+.daychart { height:112px; margin-top:26px } .held { gap:2px 28px } .held b { font-weight:650 }
+.vs-rows b { font-weight:650 }
+
+@media (max-width:900px) {
+  .sec { margin:48px 0 14px }
+  .row { grid-template-columns:22px 46px minmax(0,1fr) auto; gap:0 12px; padding:11px 10px; width:calc(100% + 20px); margin:0 -10px } .ranks .row > .cover:not([style*="52px"]) { width:46px !important; height:46px !important }
+  .meter { margin-top:7px } .club-ranks .row { grid-template-columns:22px 46px minmax(0,1fr) auto }
+  .season-panel, .yr-card, .cal-wrap, .clock, .live-card, .as-box, .award, .tower, .recs-placeholder { padding:20px 18px; border-radius:24px } .award { padding-bottom:12px }
+  .live-grid { gap:28px !important }
+  .season-list { grid-template-columns:20px minmax(0,1fr) 40px 26px 34px 8px; gap:2px 8px } .season-cols > :nth-child(3), .season-cols > :nth-child(7), .season-cols > :nth-child(8), .season-row > .cell-form, .season-row > :nth-child(7), .season-row > :nth-child(8) { display:none }
+  .season-list .nm3 .cover { display:inline-block; width:36px !important; height:36px !important } .season-cols span:nth-child(2) { padding-left:46px } .season-row { padding:9px 0 } .season-cols { padding:0 0 4px }
+  .gp-cal-row, .gp-cols { padding-left:0; padding-right:0 }
+  .awards > *, .awards > :last-child:nth-child(3n+1), .awards > :last-child:nth-child(3n+2), .awards > :nth-last-child(2):nth-child(3n+1) { grid-column:1 / -1 }
+  .rr-card { padding:18px } .radio-grid > .rr-duel, .radio-grid > .rr-odds { flex-basis:100% }
+  .rr-vs { gap:10px; align-items:start } .rr-id, .rr-side.r .rr-id { flex-direction:column; align-items:flex-start; gap:8px } .rr-side.r .rr-id { align-items:flex-end } .rr-pace b { font-size:18px } .rr-pace { margin-top:8px; flex-wrap:wrap; justify-content:inherit } .rr-pace small { white-space:nowrap }
+  .rr-mid small { white-space:normal; max-width:96px } .rr-mid { padding-top:4px } .rr-stat { max-width:76px }
+  .yr-months { gap:4px; height:180px } .yr-mbar { border-radius:7px 7px 3px 3px } .yr-twelve { gap:20px 12px } .album .cover, .yr-mcard .yr-mcover { border-radius:16px }
+  .rec-quick { grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 12px } .rec-quick button:nth-child(n+10) { display:none }
+  .awards-jump { flex-wrap:nowrap !important; overflow-x:auto; scrollbar-width:none } .awards-jump .chip { flex:none }
+  .clock-c { aspect-ratio:1; border-radius:3px } .clock-grid { gap:2px }
+  .proj-list { grid-template-columns:18px 40px minmax(0,1fr) auto auto; gap:4px 10px } .proj-pts { min-width:0 } .live-top { grid-template-columns:18px 40px minmax(0,1fr) auto; gap:4px 10px }
+}
+
+.club + .awards { margin-top:44px }
+.yr-pair { margin-top:44px } .yr-pair .replay-no1 { grid-template-columns:112px minmax(0,1fr) !important; gap:22px; align-items:center } .yr-pair .replay-no1 > .cover { width:112px !important; height:112px !important }
+.export { align-items:center } .export > * { margin-top:0; margin-bottom:0 }
+.tower-list { gap:2px } .tower-list button { min-height:44px } .tw-nm b, .tw-score b { line-height:1.3 } .tw-nm em, .tw-score em { font-size:13px; line-height:1.3 }
+.radio-hero, .radio-hero:hover { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:3px 22px; align-items:center; padding:24px 28px; background:var(--s-rise); transform:none } .radio-hero:hover { background:var(--s-soft) } .radio-hero-foot { display:contents }
+.radio-hero .cover { grid-column:1; grid-row:1 / 4; width:92px !important; height:92px !important; box-shadow:none } .radio-hero-tag, .radio-hero-text, .radio-hero-detail { grid-column:2; font-size:14px } .radio-hero-tag { align-self:end; color:var(--s-ink-3) } .radio-hero-text { font-size:21px; line-height:1.35 } .radio-hero-detail { align-self:start; color:var(--s-ink-3) } .radio-hero-stat { grid-column:3; grid-row:1 / 4 }
+.rr-paceline > span { display:inline-block; white-space:nowrap }
+.rec-quick { grid-template-columns:repeat(4,minmax(0,1fr)) }
+@media (min-width:960px) { .season-cal-panel { max-height:none; overflow:visible } .season-side { position:static !important } }
+@media (max-width:900px) {
+  .season-cols > :nth-child(6), .season-row > :nth-child(6) { display:block } .season-cols > :nth-child(9) { display:none }
+  .radio-hero, .radio-hero:hover { grid-template-columns:auto minmax(0,1fr); gap:2px 16px; padding:20px } .radio-hero .cover { width:72px !important; height:72px !important; grid-row:1 / 4 } .radio-hero-text { font-size:17px }
+  .radio-hero-stat { grid-column:2; grid-row:4; flex-direction:row; align-items:baseline; gap:4px; margin-top:6px } .radio-hero-stat small { margin:0 }
+  .recs-placeholder { display:block !important } .rec-quick { gap:14px 10px } .rec-quick button:nth-child(n) { display:block } .rec-quick b { font-size:13px }
+  .yr-pair { margin-top:32px } .yr-pair .replay-no1 { grid-template-columns:92px minmax(0,1fr) !important; gap:16px } .yr-pair .replay-no1 > .cover { width:92px !important; height:92px !important }
+}
+svg[data-pale] { color:rgba(255,252,245,.88) } .cover.art:has([data-pale]) { background:color-mix(in oklab, var(--c) 78%, #17181c) }
+.rr-paceline > .p7 { margin-left:10px }
+.trend-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between }
+.tp-art:has([data-pale]) { background:color-mix(in oklab, var(--c) 78%, #17181c) }
+
+/* ── 스토리 ── */
+.story, .story-ambient { background-color:#0b0c0d } .story-stage { border:0; box-shadow:none; background:#101113 }
+.story-bg { background-color:#17181b; background-image:none } .story-bg[style*="url"] { background-image:unset }
+.story-now-pill { border:0; font-size:13px } .story-now-pill em { font-size:13px; font-weight:550 }
+.st-stats { border:0 } .st-stats div b { font-weight:650 } .st-stats div span { font-size:13px }
+.st-mosaic { gap:8px } .st-mosaic button { border-radius:18px; background:var(--c) } .st-mosaic svg { position:absolute; inset:0; width:100%; height:100%; color:rgba(20,20,24,.72) } .st-mosaic button:first-child svg { width:62%; left:auto; right:0 } .st-mosaic svg[data-pale] { color:rgba(255,252,245,.88) }
+.st-mosaic button::after { background:linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(12,12,14,.8)) } .st-mosaic b { font-weight:650; font-size:15px } .st-mosaic em { font-size:13px } .st-mosaic i { font-weight:600; font-size:13px; border-radius:99px; padding:2px 9px }
+.st-hero-cover .cover { border-radius:26px; box-shadow:none }
+.persona-bars, .persona-tile { border:0; border-radius:18px } .persona-tile span, .persona-bar-head, .persona-bar-head b, .persona-cast-k { font-size:13px } .persona-tile b { font-weight:650 }
+.recap-fact, .season-cell, .persona-tags span, .rail-card { border:0 } .season-cell { border-radius:20px } .season-cell .cover { border-radius:14px }
+.sw-photo.art { overflow:hidden; background:var(--c); color:rgba(20,20,24,.72) } .sw-photo.art:has([data-pale]) { background:color-mix(in oklab, var(--c) 78%, #17181c) } .sw-photo.art svg { display:block; width:100%; height:100% } .sw-photo:not(.round) { border-radius:20px }
+.conn-list, .conn-row { border:0 } .conn-row-head h2 { font-weight:600 }

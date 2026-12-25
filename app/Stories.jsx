@@ -408,6 +408,9 @@ function useStorySound(slides, at, open) {
   useEffect(() => () => {
     for (const d of decks.current ?? []) d.pause();
     ctx.current?.close?.();
+    // 다시 붙을 때 닫힌 소리판을 되살리려 들지 않게 비워 둔다
+    decks.current = null;
+    ctx.current = null;
   }, []);
 
   const toggle = useCallback(() => {

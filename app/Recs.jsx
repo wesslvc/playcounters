@@ -49,6 +49,7 @@ export default function Recs() {
   const [panel, setPanel] = useState(false);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState(null);
+  const [base, setBase] = useState(null);
   const [focus, setFocus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -75,17 +76,18 @@ export default function Recs() {
     const t = setTimeout(() => {
       fetch(`/api/recommend/search?q=${encodeURIComponent(term)}`, { signal: ctl.signal })
         .then((r) => r.json())
-        .then((j) => { const items = j.items ?? []; cache.current.set(term, items); setHits(items); })
+        .then((j) => { const items = j.items ?? []; cache.current.set(term, items); setHits(items); if (!term) setBase(items); })
         .catch(() => {});
     }, term ? 120 : 0);
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q]);
 
   const inBox = useMemo(() => new Set(seeds.map(seedKey)), [seeds]);
-  const covers = useCovers('tracks', useMemo(() => [...seeds, ...(hits ?? [])], [seeds, hits]));
-  const add = (h) => {
+  const covers = useCovers('tracks', useMemo(() => [...seeds, ...(hits ?? []), ...(base ?? []).slice(0, 8)], [seeds, hits, base]));
+  const add = (h, stay) => {
     if (inBox.has(seedKey(h)) || seeds.length >= 10) return;
     setSeeds([...seeds, { artist: h.artist, track: h.track, artist_key: h.artist_key, track_key: h.track_key }]);
+    if (stay) return;
     setQ('');
     input.current?.focus();
   };
@@ -126,7 +128,7 @@ export default function Recs() {
               {shown.map((h) => (
                 <li key={seedKey(h)}>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(h)} disabled={inBox.has(seedKey(h))}>
-                    <Cover src={coverOf(covers, 'tracks', h)} size={36} />
+                    <Cover src={coverOf(covers, 'tracks', h)} of={h} size={36} />
                     <span className="nm"><b>{h.track}</b><span>{h.artist}</span></span>
                     <em>{inBox.has(seedKey(h)) ? '담음' : `${h.plays.toLocaleString()}회`}</em>
                   </button>
@@ -140,13 +142,13 @@ export default function Recs() {
           <ul className="rec-seeds">
             {seeds.map((s) => (
               <li key={seedKey(s)}>
-                <Cover src={coverOf(covers, 'tracks', s)} size={28} />
+                <Cover src={coverOf(covers, 'tracks', s)} of={s} size={28} />
                 <span><b>{s.track}</b><small>{s.artist}</small></span>
                 <button type="button" aria-label={`${s.track} 빼기`} onClick={() => remove(s)}>×</button>
               </li>
             ))}
           </ul>
-        ) : <p className="rec-empty">상자가 비어 있어요. 위에서 찾아 담아 주세요 (최대 10곡).</p>}
+        ) : <p className="rec-empty">상자가 비어 있어요. 위에서 찾거나 골라 담아 주세요 (최대 10곡).</p>}
 
         <button type="button" className="rec-panel-toggle" aria-expanded={panel} onClick={() => setPanel(!panel)}>
           <span><b>세부 설정</b><small>{summary(prefs)}</small></span>
@@ -207,7 +209,7 @@ export default function Recs() {
                 {res.items.map((x) => (
                   <li key={x.id}>
                     <a className="row rec" href={x.url} target="_blank" rel="noreferrer">
-                      <Cover src={x.image} size={52} />
+                      <Cover src={x.image} of={x} size={52} />
                       <span className="nm">
                         <b>{x.title}</b>
                         <span>{x.artist}</span>
@@ -222,8 +224,16 @@ export default function Recs() {
             </>
           ) : (
             <div className="recs-placeholder">
-              <b>추천 결과가 여기에 표시됩니다</b>
-              <p>왼쪽 상자에 마음에 드는 곡을 1~10곡 담고 &lsquo;추천 받기&rsquo;를 눌러보세요. 이미 들어본 곡은 제외하고 분위기가 이어지는 새 곡을 찾아드립니다.</p>
+              <b>최근 많이 들은 곡에서 고르기</b>
+              <p>마음에 드는 곡을 1~10곡 담고 &lsquo;추천 받기&rsquo;를 누르면, 들어본 적 없는 곡만 골라 여기에 보여 줘요.</p>
+              <div className="rec-quick">
+                {(base ?? []).slice(0, 8).map((h) => (
+                  <button key={seedKey(h)} type="button" aria-pressed={inBox.has(seedKey(h))} onClick={() => (inBox.has(seedKey(h)) ? remove(h) : add(h, true))}>
+                    <Cover src={coverOf(covers, 'tracks', h)} of={h} size={120} />
+                    <b>{h.track}</b><span>{h.artist}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>

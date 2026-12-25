@@ -1,6 +1,7 @@
 'use client';
 
 import { hiRes } from '@/lib/hires';
+import Art, { coverColor } from './Art';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -39,14 +40,16 @@ export function Section({ title, sub, children, id }) {
   );
 }
 
-/** Artwork, or a quiet placeholder of the same size while it loads. */
-export function Cover({ src, size = 44, round, className = '' }) {
+/** Artwork over a drawing of its own, which is what shows while it loads or when there is none. `of` is the row it belongs to. */
+export function Cover({ src, of, size = 44, round, className = '' }) {
+  const name = of?.track ?? of?.album ?? of?.title ?? of?.artist;
   return (
     <span
-      className={`cover${round ? ' round' : ''} ${className}`}
-      style={{ width: size, height: size }}
+      className={`cover${round ? ' round' : ''}${name ? ' art' : ''} ${className}`}
+      style={{ width: size, height: size, '--c': name ? coverColor(of.artist ?? name) : undefined }}
       aria-hidden="true"
     >
+      {name && <Art name={name} />}
       {src && (
         <img src={size >= 120 ? hiRes(src) : src} alt="" loading="lazy" decoding="async"
              onError={(e) => { if (e.currentTarget.src !== src) e.currentTarget.src = src; }} />

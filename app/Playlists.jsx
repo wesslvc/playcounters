@@ -40,7 +40,7 @@ function SongRow({ n, t, value, unit, note, onSelect }) {
     <li>
       <button className="row" onClick={() => t.plays > 0 && onSelect(target(t))} disabled={!(t.plays > 0)}>
         <span className="rk">{n}</span>
-        <Cover src={t.image} size={44} />
+        <Cover src={t.image} of={t} size={44} />
         <span className="nm"><b>{t.track}</b><span>{t.artists?.join(', ') ?? t.artist}{note ? ` · ${note}` : ''}</span></span>
         <span className="val">{value}<small>{unit}</small></span>
       </button>
@@ -131,7 +131,7 @@ function Pick({ label, t, value, onSelect }) {
   if (!t) return null;
   return (
     <button className="pl-pick" onClick={() => t.plays > 0 && onSelect(target(t))}>
-      <Cover src={t.image} size={52} />
+      <Cover src={t.image} of={t} size={52} />
       <span className="pl-pick-k">{label}</span>
       <b>{t.track}</b>
       <span>{t.artist}</span>
@@ -202,7 +202,7 @@ function Analysis({ id, mine, source, estimate, onSelect, onBack }) {
     <>
       <button className="pl-back" onClick={onBack}>‹ 플레이리스트</button>
       <div className="pl-head">
-        <Cover src={pl.image} size={96} />
+        <Cover src={pl.image} of={{ artist: pl.name }} size={96} />
         <div>
           <h1>{pl.name}</h1>
           <p>{[pl.owner, `${s.songs}곡`, s.firstAdded && `${ymd(s.firstAdded)} ~ ${ymd(s.lastAdded)} 추가`].filter(Boolean).join(' · ')}</p>
@@ -272,7 +272,7 @@ function Analysis({ id, mine, source, estimate, onSelect, onBack }) {
                   <li key={`${c.artist_key}-${c.track_key}`}>
                     <button className="row" onClick={() => onSelect(target(c))}>
                       <span className="rk">{i + 1}</span>
-                      <Cover src={c.image} size={44} />
+                      <Cover src={c.image} of={c} size={44} />
                       <span className="nm"><b>{c.track}</b><span>{c.artist} · 포디움 {c.podiums}회 · {c.points}pt</span></span>
                       <span className="val">{c.wins}<small>승</small></span>
                     </button>
@@ -349,7 +349,7 @@ export default function Playlists({ source, estimate, onSelect, onContext }) {
         <div className="pl-grid">
           {shown.map((p) => (
             <button key={p.id} className="pl-card" onClick={() => setOpen(p)}>
-              <Cover src={p.image} size={140} />
+              <Cover src={p.image} of={{ artist: p.name }} size={140} />
               <b>{p.name}</b>
               <span>{[p.count != null && `${p.count}곡`, !p.mine && p.owner].filter(Boolean).join(' · ')}</span>
             </button>

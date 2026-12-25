@@ -1,6 +1,8 @@
 import './globals.css';
 import './seorisae-ui.css';
 import './seorisae.css';
+import './inner.css';
+import Tip from './Tip';
 
 export const metadata = {
   title: 'playcounters',
@@ -32,6 +34,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         {children}
+        <Tip />
         <p className="s-ver page-ver">SEORISAE UI 1.0</p>
       </body>
     </html>

@@ -242,7 +242,7 @@ export default function App({ initialTab = 'chart' }) {
         </span>
         <span className="s-ver">SEORISAE UI 1.0</span>
       </footer>
-      <div className="pc-dock"><Dock items={TABS} value={tab} onPick={go} label="보기" /></div>
+      <div className="pc-dock"><Dock items={TABS} value={tab} onPick={go} label="보기" more={['radio', 'records', 'playlists']} /></div>
     </div>
   );
 }

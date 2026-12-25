@@ -15,7 +15,7 @@ export default function Sources({ src, className = '' }) {
   return (
     <span className={`srcs ${className}`}>
       {shown.map(([k, name, color, d]) => (
-        <span key={k} className="src" title={`${name} ${src[k].toLocaleString()}회`}>
+        <span key={k} className="src" data-tip={`${name}|${src[k].toLocaleString()}회`}>
           <svg viewBox="0 0 24 24" aria-label={name} role="img"><path d={d} fill={color} /></svg>
           {src[k].toLocaleString()}
         </span>

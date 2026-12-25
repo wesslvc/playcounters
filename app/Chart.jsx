@@ -10,6 +10,7 @@ import { useCredits, artistLine, artistNames, fillStyle, washStyle } from './use
 import { useGenres, seedGenres } from './useGenres';
 import { useCovers, coverOf } from './useCovers';
 import Trend from './Trend';
+import { Rhythm, Share } from './Aside';
 import Picker from './Picker';
 import { Seg, Cover, Stat, Delta, dayLabel } from './ui';
 import Tops from './Tops';
@@ -444,7 +445,7 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
                           {rank}
                           {tied && <em>공동</em>}
                         </span>
-                        <Cover src={coverOf(covers, mode, r)} size={44} round={mode === 'artists'} />
+                        <Cover src={coverOf(covers, mode, r)} of={r} size={44} round={mode === 'artists'} />
                         <span className="nm">
                           <b>{r.track ?? r.artist}</b>
                           <span>
@@ -495,6 +496,12 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
           {!error && !loading && rows.length > 0 && (
             <Highlights rows={rows} ranks={ranks} daily={data.daily} prevRank={prevRank}
                         prevComplete={prevComplete} familyOf={familyOf} />
+          )}
+          {!error && !loading && rows.length > 0 && (
+            <div className="as">
+              <Rhythm daily={data.daily} onMonth={(y, m) => setSel({ y, m, w: null, d: null })} />
+              {mode === 'tracks' && <Share rows={rows} total={rows.length >= limit ? s?.plays : 0} onPick={onSelect} />}
+            </div>
           )}
         </aside>
       </div>

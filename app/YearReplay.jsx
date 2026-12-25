@@ -1,5 +1,6 @@
 'use client';
 
+import Art, { coverColor } from './Art';
 import Tops from './Tops';
 import { topItems } from './topItems';
 import { hiRes } from '@/lib/hires';
@@ -60,6 +61,7 @@ function MonthBars({ months, live }) {
           <div key={m.month} className="yr-mcol"
                onMouseMove={(e) => t.show(e, <><b>{m.month}월</b>{n(hours(m.minutes))}시간 · {n(m.plays)}회 · {m.days}일</>)}
                onTouchStart={(e) => t.show(e, <><b>{m.month}월</b>{n(hours(m.minutes))}시간 · {n(m.plays)}회 · {m.days}일</>)}>
+            {m.minutes > 0 && <em>{n(hours(m.minutes))}</em>}
             <span className="yr-mbar" data-peak={m.month === peak.month || undefined}
                   data-future={live && m.month > nowM ? true : undefined}
                   style={{ height: `${Math.max(m.minutes ? 2 : 0, (m.minutes / max) * 100)}%` }} />
@@ -270,10 +272,10 @@ function ArtistBars({ artists, covers, onSelect }) {
         <li key={a.artist_key}>
           <button onClick={() => onSelect(target(a))}>
             <span className="yr-abars-rk">{i + 1}</span>
-            <Cover src={coverOf(covers, 'artists', a)} size={36} round />
+            <Cover src={coverOf(covers, 'artists', a)} of={a} size={36} round />
             <span className="yr-abars-main">
               <span className="yr-abars-top"><b>{a.artist}</b><em>{n(hours(Number(a.minutes)))}시간 · {n(a.plays)}회</em></span>
-              <span className="yr-abars-bar"><i style={{ width: `${(Number(a.minutes) / max) * 100}%` }} /></span>
+              <span className="yr-abars-bar"><i style={{ width: `${(Number(a.minutes) / max) * 100}%`, background: artistColor(a.artist) }} /></span>
             </span>
           </button>
         </li>
@@ -437,8 +439,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
     const no2 = tracks[1];
     const a2 = artists[1];
     const chaseSongs = no1 && no2 ? [
-      { name: no1.track, pic: coverOf(songCovers, 'tracks', no1), total: no1.plays, months: monthly(rt, (r) => kOf(r) === kOf(no1)) },
-      { name: no2.track, pic: coverOf(songCovers, 'tracks', no2), total: no2.plays, months: monthly(rt, (r) => kOf(r) === kOf(no2)) },
+      { name: no1.track, artist: no1.artist, pic: coverOf(songCovers, 'tracks', no1), total: no1.plays, months: monthly(rt, (r) => kOf(r) === kOf(no1)) },
+      { name: no2.track, artist: no2.artist, pic: coverOf(songCovers, 'tracks', no2), total: no2.plays, months: monthly(rt, (r) => kOf(r) === kOf(no2)) },
     ] : null;
     const chaseArtists = a1 && a2 && ra.length ? [
       { name: a1.artist, pic: a1Img, round: true, total: a1.plays, months: monthly(ra, (r) => r.artist_key === a1.artist_key) },
@@ -503,7 +505,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       if (!t) return null;
       return (
         <button className="st-pick" onClick={() => onSelect(target(t))}>
-          <Cover src={coverOf(songCovers, 'tracks', t)} size={40} />
+          <Cover src={coverOf(songCovers, 'tracks', t)} of={t} size={40} />
           <span><em>{label}</em><b>{t.track}</b><i>{t.artist}{extra ? ` · ${extra(t)}` : ''}</i></span>
         </button>
       );
@@ -512,7 +514,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       <li key={`${t.artist_key}-${t.track_key}`}>
         <button onClick={() => onSelect(target(t))}>
           <span className="st-rk">{i + 1}</span>
-          <Cover src={coverOf(songCovers, 'tracks', t)} size={48} />
+          <Cover src={coverOf(songCovers, 'tracks', t)} of={t} size={48} />
           <span><b>{t.track}</b><em>{artistLine(t)}</em></span>
           <span className="st-v">{n(t.plays)}회</span>
         </button>
@@ -541,7 +543,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       no1 && { key: 'song', bg: heroImg, node: (
         <>
           <SK>올해의 노래</SK>
-          <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={heroImg} size={300} /></button>
+          <button className="st-hero-cover" onClick={() => onSelect(target(no1))}><Cover src={heroImg} of={no1} size={300} /></button>
           <p className="st-title">{no1.track}</p>
           <p className="st-meta">{artistLine(no1)}</p>
           {no1Top10 > 0 && (
@@ -569,6 +571,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       a1 && { key: 'artist', photo: a1Img, bg: heroImg, song: music.artist, node: (
         <>
           <SK>올해의 가수</SK>
+          {!a1Img && <div className="st-hero-cover"><Cover of={{ artist: a1.artist }} size={300} round /></div>}
           <div className="st-end">
             <button className="st-plain" onClick={() => onSelect(target(a1))}><p className="st-h">{a1.artist}</p></button>
             <p className="st-meta">재생 열 번 중 {Math.max(1, Math.round(a1Share * 10))}번은 이 가수였어요</p>
@@ -585,7 +588,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <SH small>올해 가장 많이 들은 가수</SH>
           <div className="st-mosaic">
             {artists.slice(0, 5).map((a, i) => (
-              <button key={a.artist_key} onClick={() => onSelect(target(a))}>
+              <button key={a.artist_key} onClick={() => onSelect(target(a))} style={{ '--c': coverColor(a.artist) }}>
+                <Art name={a.artist} />
                 {coverOf(artistCovers, 'artists', a) && <img src={hiRes(coverOf(artistCovers, 'artists', a))} alt="" />}
                 <i>{i + 1}</i>
                 <span><b>{a.artist}</b><em>{n(hours(Number(a.minutes)))}시간 · {n(a.plays)}회</em></span>
@@ -603,7 +607,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
               <li key={`${a.artist_key}-${a.album}`}>
                 <button onClick={() => onSelect(target(a))}>
                   <span className="st-rk">{i + 1}</span>
-                  <Cover src={coverOf(songCovers, 'tracks', a)} size={60} />
+                  <Cover src={coverOf(songCovers, 'tracks', a)} of={a} size={60} />
                   <span><b>{a.album}</b><em>{a.artist} · {a.tracks}곡</em></span>
                   <span className="st-v">{n(a.plays)}회</span>
                 </button>
@@ -628,7 +632,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="st-grid four">
             {data.months.map((m) => (
               <button key={m.month} disabled={!m.top} onClick={() => m.top && onSelect(target(m.top))}>
-                <Cover src={m.top ? coverOf(songCovers, 'tracks', m.top) : null} size={80} />
+                <Cover src={m.top ? coverOf(songCovers, 'tracks', m.top) : null} of={m.top} size={80} />
                 <i>{m.month}월</i>
                 <b>{m.top?.track ?? '—'}</b>
               </button>
@@ -723,7 +727,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           {genreList.length > 0 && <div className="st-end"><Genres rows={genreList.slice(0, 5)} /></div>}
         </>
       ) },
-      { key: 'new', bg: coverOf(songCovers, 'tracks', data.debuts.top[0]), song: music.new, node: (
+      data.debuts.total > 0 && { key: 'new', bg: coverOf(songCovers, 'tracks', data.debuts.top[0]), song: music.new, node: (
         <>
           <SK>새로 만난 것들</SK>
           <SH small>처음 들은 곡 {n(data.debuts.total)}개<br />처음 만난 가수 {n(data.debuts.artists)}명</SH>
@@ -733,7 +737,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
               <li key={`${t.artist_key}-${t.track_key}`}>
                 <button onClick={() => onSelect(target(t))}>
                   <span className="st-rk">{i + 1}</span>
-                  <Cover src={coverOf(songCovers, 'tracks', t)} size={48} />
+                  <Cover src={coverOf(songCovers, 'tracks', t)} of={t} size={48} />
                   <span><b>{t.track}</b><em>{t.artist} · {shortDay(local(t.first_at))} 처음</em></span>
                   <span className="st-v">{n(t.plays)}회</span>
                 </button>
@@ -760,7 +764,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
               <div className={isArtist ? 'st-fill st-fill-end' : 'st-fill'}>
                 {!isArtist && (
                   <button className="st-hero-cover rec-cover" style={{ width: '46%', margin: '6px 0 12px' }} onClick={() => onSelect(target(top.h))}>
-                    <Cover src={pic} size={200} />
+                    <Cover src={pic} of={top.h} size={200} />
                   </button>
                 )}
                 <p className="rec-value">{Number.isInteger(num) && /^[\d,]+$/.test(v.v) ? <Count value={num} duration={1100} /> : v.v}<small>{v.unit}</small></p>
@@ -795,7 +799,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
                 <i>{m.month}월</i>
                 {[m.first, m.last].map((p, j) => (
                   <button key={j} onClick={() => p && onSelect(target(p))} disabled={!p}>
-                    <Cover src={p ? coverOf(songCovers, 'tracks', p) : null} size={34} />
+                    <Cover src={p ? coverOf(songCovers, 'tracks', p) : null} of={p} size={34} />
                     <span><b>{p?.track ?? '—'}</b><em>{p?.artist ?? ''}</em></span>
                   </button>
                 ))}
@@ -809,13 +813,13 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="sw-hero">
             {a1 && (
               <figure>
-                <span className="sw-photo round" style={a1Img ? { backgroundImage: `url(${hiRes(a1Img)})` } : undefined} />
+                {a1Img ? <span className="sw-photo round" style={{ backgroundImage: `url(${hiRes(a1Img)})` }} /> : <span className="sw-photo round art" style={{ '--c': coverColor(a1.artist) }}><Art name={a1.artist} /></span>}
                 <figcaption><em>올해의 가수</em><b>{a1.artist}</b></figcaption>
               </figure>
             )}
             {no1 && (
               <figure>
-                <span className="sw-photo" style={heroImg ? { backgroundImage: `url(${hiRes(heroImg)})` } : undefined} />
+                {heroImg ? <span className="sw-photo" style={{ backgroundImage: `url(${hiRes(heroImg)})` }} /> : <span className="sw-photo art" style={{ '--c': coverColor(no1.artist) }}><Art name={no1.track} /></span>}
                 <figcaption><em>올해의 노래</em><b>{no1.track}</b></figcaption>
               </figure>
             )}
@@ -933,7 +937,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
                 <div className="persona-cast-row">
                   {artists.slice(0, 4).map((a) => (
                     <button key={a.artist_key} onClick={() => onSelect(target(a))}>
-                      <Cover src={coverOf(artistCovers, 'artists', a)} size={54} round />
+                      <Cover src={coverOf(artistCovers, 'artists', a)} of={a} size={54} round />
                       <span>{a.artist}</span>
                     </button>
                   ))}
@@ -974,7 +978,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             <div className="season-quad">
               {seasonCards.map((sc) => (
                 <button key={sc.id} className="season-cell" onClick={() => onSelect(target(sc.top))}>
-                  <Cover src={coverOf(songCovers, 'tracks', sc.top)} size={76} />
+                  <Cover src={coverOf(songCovers, 'tracks', sc.top)} of={sc.top} size={76} />
                   <em>{sc.name} · {sc.hours}시간</em>
                   <b>{sc.top.track}</b>
                   <span>{sc.top.artist}</span>
@@ -1147,7 +1151,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         {no1 && (
           <button className="replay-no1 spot" onClick={() => onSelect(target(no1))}>
             {heroImg && <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${heroImg})` }} />}
-            <Cover src={heroImg} size={120} />
+            <Cover src={heroImg} of={no1} size={120} />
             <span>
               <em>올해의 노래</em>
               <b>{no1.track}</b>
@@ -1159,7 +1163,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         {a1 && (
           <button className="replay-no1 spot" onClick={() => onSelect(target(a1))}>
             {a1Img && <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${a1Img})` }} />}
-            <Cover src={a1Img} size={120} round />
+            <Cover src={a1Img} of={a1} size={120} round />
             <span>
               <em>올해의 가수</em>
               <b>{a1.artist}</b>
@@ -1177,7 +1181,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <li key={`${t.artist_key}-${t.track_key}`}>
             <button className="row" onClick={() => onSelect(target(t))}>
               <span className="rk" data-top={i < 3 || undefined}>{i + 1}</span>
-              <Cover src={coverOf(songCovers, 'tracks', t)} size={44} />
+              <Cover src={coverOf(songCovers, 'tracks', t)} of={t} size={44} />
               <span className="nm"><b>{t.track}</b><span>{artistLine(t)}</span></span>
               <span className="val">{n(t.plays)}<small>회</small></span>
             </button>
@@ -1197,7 +1201,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
           <div className="album-row">
             {data.albums.map((a, i) => (
               <div key={`${a.artist_key}-${a.album}`} className="album">
-                <Cover src={coverOf(songCovers, 'tracks', a)} size={132} />
+                <Cover src={coverOf(songCovers, 'tracks', a)} of={a} size={132} />
                 <span className="album-rk">{i + 1}</span>
                 <b>{a.album}</b>
                 <span>{a.artist} · {n(a.plays)}회</span>
@@ -1214,7 +1218,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       <div className="yr-twelve">
         {data.months.map((m) => (
           <button key={m.month} className="yr-mcard" disabled={!m.top} onClick={() => m.top && onSelect(target(m.top))}>
-            <Cover src={m.top ? coverOf(songCovers, 'tracks', m.top) : null} size={200} className="yr-mcover" />
+            <Cover src={m.top ? coverOf(songCovers, 'tracks', m.top) : null} of={m.top} size={200} className="yr-mcover" />
             <span className="yr-mk">{m.month}월</span>
             <b>{m.top?.track ?? '—'}</b>
             <span>{m.top ? `${m.top.artist} · ${n(m.top.plays)}회` : '기록 없음'}</span>
@@ -1272,8 +1276,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
         )}
       </div>
 
-      <Section title="새로 만난 것들" />
-      <div className="discover">
+      {data.debuts.total > 0 && <Section title="새로 만난 것들" />}
+      {data.debuts.total > 0 && <div className="discover">
         <div className="discover-big">
           <Stat value={n(data.debuts.total)} label="처음 들은 곡" sub={s.tracks ? `올해 들은 곡의 ${Math.round((data.debuts.total / s.tracks) * 100)}%` : null} />
           <Stat value={n(data.debuts.artists)} label="처음 만난 가수" />
@@ -1285,7 +1289,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
               <li key={`${t.artist_key}-${t.track_key}`}>
                 <button className="row" onClick={() => onSelect(target(t))}>
                   <span className="rk">{i + 1}</span>
-                  <Cover src={coverOf(songCovers, 'tracks', t)} size={40} />
+                  <Cover src={coverOf(songCovers, 'tracks', t)} of={t} size={40} />
                   <span className="nm"><b>{t.track}</b><span>{t.artist} · {shortDay(local(t.first_at))} 처음</span></span>
                   <span className="val">{n(t.plays)}<small>회</small></span>
                 </button>
@@ -1293,7 +1297,7 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
             ))}
           </ol>
         )}
-      </div>
+      </div>}
 
       <Section title="올해의 기록" />
       <div className="yr-records">
@@ -1305,13 +1309,13 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
       <div className="yr-ends">
         {data.first && (
           <button className="yr-end" onClick={() => onSelect(target(data.first))}>
-            <Cover src={coverOf(songCovers, 'tracks', data.first)} size={56} />
+            <Cover src={coverOf(songCovers, 'tracks', data.first)} of={data.first} size={56} />
             <span><em>올해 첫 곡 · {dayLabel(local(data.first.played_at))}</em><b>{data.first.track}</b><span>{data.first.artist}</span></span>
           </button>
         )}
         {data.last && (
           <button className="yr-end" onClick={() => onSelect(target(data.last))}>
-            <Cover src={coverOf(songCovers, 'tracks', data.last)} size={56} />
+            <Cover src={coverOf(songCovers, 'tracks', data.last)} of={data.last} size={56} />
             <span><em>올해 마지막 곡 · {dayLabel(local(data.last.played_at))}</em><b>{data.last.track}</b><span>{data.last.artist}</span></span>
           </button>
         )}

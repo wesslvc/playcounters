@@ -10,7 +10,7 @@ import { pointsForRank } from '@/lib/rank';
 const NAME = Object.fromEntries(MARKS.map(([k, name]) => [k, name]));
 // Bars use their own colors: the marks' reds (Apple Music, YouTube) are too
 // close to tell apart side by side, so Apple Music takes its app's violet.
-const COLOR = { spotify: '#1DB954', youtube: '#FF3B30', apple: '#B57CFF' };
+const COLOR = { spotify: 'var(--c2)', youtube: 'var(--c4)', apple: 'var(--c5)' };
 const ORDER = MARKS.map(([k]) => k);
 const n = (v) => Number(v).toLocaleString();
 const DAY = 864e5;
@@ -83,7 +83,7 @@ export function PlatformShare({ stats }) {
       <ul className="pf-list">
         {stats.shares.map((x) => (
           <li key={x.k}>
-            <Mark k={x.k} size={22} />
+            <Mark k={x.k} size={22} /><i className="pf-dot" style={{ background: COLOR[x.k] }} />
             <span className="pf-nm"><b>{NAME[x.k]}</b><em>{n(x.plays)}회 · {n(Math.round(x.minutes / 60))}시간</em></span>
             <span className="pf-pct">{Math.round(x.share * 100)}<small>%</small></span>
           </li>
@@ -109,7 +109,7 @@ export function PlatformTrail({ stats, compact }) {
         {months.map(([key, m]) => {
           const tot = Object.values(m).reduce((s, v) => s + v, 0);
           return (
-            <div key={key} className="pf-mcol" title={`${Number(key.slice(5))}월 · ${ORDER.filter((k) => m[k]).map((k) => `${NAME[k]} ${n(m[k])}`).join(' · ')}`}>
+            <div key={key} className="pf-mcol" data-tip={`${Number(key.slice(5))}월|${ORDER.filter((k) => m[k]).map((k) => `${NAME[k]} ${n(m[k])}`).join(' · ')}`}>
               <span className="pf-stack" style={{ height: `${(tot / max) * 100}%` }}>
                 {ORDER.filter((k) => m[k]).map((k) => <i key={k} style={{ flexGrow: m[k], background: COLOR[k] }} />)}
               </span>
@@ -122,7 +122,7 @@ export function PlatformTrail({ stats, compact }) {
         <ul className="pf-spans">
           {used.map((k) => (
             <li key={k}>
-              <Mark k={k} size={16} />
+              <i className="pf-dot" style={{ background: COLOR[k] }} />
               <span>{shortDay(stats.span[k].first)} – {shortDay(stats.span[k].last)}</span>
               <em>{stats.span[k].days}일 사용</em>
             </li>
@@ -218,7 +218,7 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
           {[1, 0, 2].map((i) => rd.podium[i] && (
             <button key={i} className="tw-step" data-p={i + 1}
                     onClick={() => onSelect?.({ artist: rd.podium[i].row.artist, track: mode === 'tracks' ? rd.podium[i].row.track : null, artist_key: rd.podium[i].row.artist_key, track_key: mode === 'tracks' ? rd.podium[i].row.track_key : null })}>
-              <Cover src={pic(rd.podium[i].row)} size={i === 0 ? 64 : 52} round={mode === 'artists'} />
+              <Cover src={pic(rd.podium[i].row)} of={mode === 'tracks' ? rd.podium[i].row : { artist: rd.podium[i].row.artist }} size={i === 0 ? 64 : 52} round={mode === 'artists'} />
               <b>{mode === 'tracks' ? rd.podium[i].row.track : rd.podium[i].row.artist}</b>
               <em>+{rd.podium[i].pts}P · {n(rd.podium[i].plays)}회</em>
               <span className="tw-block">{i + 1}</span>
@@ -234,7 +234,7 @@ export function Tower({ races, rounds, mode = 'tracks', pic, onSelect, label }) 
               <button data-gain={x.gain > 0 || undefined} onClick={() => onSelect?.({ artist: x.row.artist, track: mode === 'tracks' ? x.row.track : null, artist_key: x.row.artist_key, track_key: mode === 'tracks' ? x.row.track_key : null })}>
                 <span className="tw-pos" data-p={x.pos <= 3 ? x.pos : undefined}>{x.pos}</span>
                 <span className="tw-team" style={{ background: artistColor(x.row.artist) }} />
-                <Cover src={pic(x.row)} size={26} round={mode === 'artists'} />
+                <Cover src={pic(x.row)} of={mode === 'tracks' ? x.row : { artist: x.row.artist }} size={26} round={mode === 'artists'} />
                 <span className="tw-nm">
                   <b>{mode === 'tracks' ? x.row.track : x.row.artist}</b>
                   {mode === 'tracks' && <em>{x.row.artist}</em>}
@@ -305,7 +305,7 @@ export function CoverStrip({ rows, pic, onSelect, round, size = 52 }) {
       {rows.map((r, i) => (
         <button key={i} onClick={() => onSelect?.({ artist: r.artist, track: r.track ?? null, artist_key: r.artist_key, track_key: r.track_key ?? null })}
                 title={r.track ?? r.artist}>
-          <Cover src={pic(r)} size={size} round={round} />
+          <Cover src={pic(r)} of={r} size={size} round={round} />
         </button>
       ))}
     </div>
@@ -337,7 +337,7 @@ export function Chase({ a, b, labels }) {
       <div className="chase-who">
         {[[a, 'a'], [b, 'b']].map(([c, k]) => (
           <div key={k} className={`chase-p ${k}`}>
-            <Cover src={c.pic} size={34} round={c.round} />
+            <Cover src={c.pic} of={c.artist ? { track: c.name, artist: c.artist } : { artist: c.name }} size={34} round={c.round} />
             <span><b>{c.name}</b><em>{n(c.total)}회</em></span>
           </div>
         ))}

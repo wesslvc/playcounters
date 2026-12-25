@@ -35,10 +35,11 @@ function StandingsHead({ label }) {
     <li className="season-cols" aria-hidden="true">
       <span />
       <span>{label}</span>
+      <span>최근 5라운드</span>
       <span>포인트</span>
       <span>우승</span>
       <span>포디움</span>
-      <span>포인트<br />피니시</span>
+      <span>10위 안</span>
       <span>완주</span>
       <span />
     </li>
@@ -52,23 +53,35 @@ function StandingsHead({ label }) {
  * shows the full sheet — counts, race-by-race record and records — the same
  * one the chart opens.
  */
-function StandingsRow({ rank, name, sub, points, wins, podiums, pointsFinishes, finishes, fill, wash, share, cover, round, onOpen }) {
+/** 최근 다섯 라운드의 순위. 이긴 라운드가 가장 밝고, 순위권 밖은 점으로 남는다. */
+function Form({ form }) {
+  return (
+    <span className="cell-form" aria-label="최근 다섯 라운드">
+      {(form ?? []).map((f) => (
+        <i key={f.k} data-r={!f.rank ? 0 : f.rank === 1 ? 1 : f.rank <= 3 ? 2 : 3} data-tip={`${f.label}|${f.rank ? `${f.rank}위 · ${f.plays}회` : 'TOP 10 밖'}`}>{f.rank ?? ''}</i>
+      ))}
+    </span>
+  );
+}
+
+function StandingsRow({ rank, of, form, name, sub, points, wins, podiums, pointsFinishes, finishes, fill, share, cover, round, onOpen }) {
   return (
     <li
-      className="season-row wash" data-leader={rank === 1 || undefined} data-tier={rank <= 3 ? rank : undefined} style={wash}
+      className="season-row" data-leader={rank === 1 || undefined} data-tier={rank <= 3 ? rank : undefined}
       role="button" tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
     >
       <div className="pos" data-tier={rank <= 3 ? rank : undefined}>{rank}</div>
       <div className="nm3">
-        <Cover src={cover} size={36} round={round} />
+        <Cover src={cover} of={of} size={40} round={round} />
         <span>
           <b>{name}</b>
           {sub && <span>{sub}</span>}
           {share != null && <i className="pts-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, share * 100)}%`, ...fill }} /></i>}
         </span>
       </div>
+      <Form form={form} />
       <div className="cell-pt">{points.toLocaleString()}</div>
       <div className="cell-w">{wins}</div>
       <div className="cell-p">{podiums}</div>
@@ -131,7 +144,7 @@ function GrandPrixResult({ year, month, mode, source, estimate, live, onRadio })
             <div key={rowKey(t)} className={`pod p${t.rank}`}>
               <div className="pod-card">
                 {pic && <span className="pod-bg" aria-hidden="true" style={{ backgroundImage: `url(${pic})` }} />}
-                <Cover src={pic} size={t.rank === 1 ? 112 : 80} round={mode === 'artists'} />
+                <Cover src={pic} of={t} size={t.rank === 1 ? 112 : 80} round={mode === 'artists'} />
                 <b>{t.track ?? t.artist}</b>
                 {t.track && <span>{artistLine(t)}</span>}
                 <em>{t.plays.toLocaleString()}회</em>
@@ -168,7 +181,7 @@ function GrandPrixResult({ year, month, mode, source, estimate, live, onRadio })
         return (
           <li key={rowKey(t)} data-out={t.rank > 10 || undefined}>
             <span className="cl-rk" data-tier={t.rank <= 3 ? t.rank : undefined}>{t.rank <= 10 ? `P${t.rank}` : t.rank}</span>
-            <Cover src={coverOf(covers, mode, t)} size={32} round={mode === 'artists'} />
+            <Cover src={coverOf(covers, mode, t)} of={t} size={32} round={mode === 'artists'} />
             <span className="cl-nm">
               <b>{t.track ?? t.artist}</b>
               {t.track && <small>{artistLine(t)}</small>}
@@ -208,7 +221,7 @@ function RaceLeaders({ stints, days, live }) {
         {stints.map((st) => (
           <i
             key={`${st.key}-${st.from}`}
-            title={`${st.from}일–${st.to}일 · ${st.track ?? st.artist}`}
+            data-tip={`${st.track ?? st.artist}|${st.from}일–${st.to}일`}
             style={{ flexGrow: st.to - st.from + 1, ...fillStyle(st, 'to right') }}
           />
         ))}
@@ -257,25 +270,13 @@ function SectionHead({ title, sub, children }) {
   return <Section title={title} sub={sub}>{children}</Section>;
 }
 
-/** The chequered flag a finished round is marked with. */
-function Chequered() {
-  return (
-    <svg className="chq" viewBox="0 0 12 12" aria-hidden="true">
-      <rect width="12" height="12" rx="1.5" fill="var(--card)" stroke="var(--ink)" strokeWidth="1" />
-      {[0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => ((r + c) % 2 === 0 ? (
-        <rect key={`${r}${c}`} x={c * 3} y={r * 3} width="3" height="3" fill="var(--ink)" />
-      ) : null)))}
-    </svg>
-  );
-}
-
 /** The championship leader (or champion), as a card in that artist's color. */
-function LeaderCard({ tag, name, sub, points, wins, podiums, color, cover, round, onOpen }) {
+function LeaderCard({ of, tag, name, sub, points, wins, podiums, color, cover, round, onOpen }) {
   return (
     <button className="leader" style={{ '--team': color }} onClick={onOpen}>
       {cover && <span className="leader-bg" aria-hidden="true" style={{ backgroundImage: `url(${cover})` }} />}
       <span className="leader-id">
-        <Cover src={cover} size={84} round={round} className="leader-cover" />
+        <Cover src={cover} of={of} size={84} round={round} className="leader-cover" />
         <span className="leader-text">
           <span className="leader-tag">{tag}</span>
           <b className="leader-name">{name}</b>
@@ -296,10 +297,10 @@ function LeaderCard({ tag, name, sub, points, wins, podiums, color, cover, round
  * but it scores nothing until the month is over, the same way a Grand Prix
  * pays out at the chequered flag and not from the middle of the race.
  */
-function LiveRace({ m, round, allTime, mode, source, estimate, drivers, constructors }) {
+function LiveRace({ covers, teams, m, round, allTime, mode, source, estimate, drivers, constructors }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState('drivers');
-  const top = m.top.slice(0, 3);
+  const top = m.top.slice(0, 5);
   const projected = useMemo(
     () => ({
       drivers: projectStandings(drivers, m.top, normRowKey, (t) => [{
@@ -335,8 +336,9 @@ function LiveRace({ m, round, allTime, mode, source, estimate, drivers, construc
         <div className="live-col">
           <ol className="live-top">
             {top.map((t) => (
-              <li key={normRowKey(t)} className="wash" style={washStyle(t)}>
+              <li key={normRowKey(t)}>
                 <span className="live-pos">{t.rank}</span>
+                <Cover src={coverOf(covers, mode, t)} of={t} size={40} round={mode === 'artists'} />
                 <span className="live-nm">
                   <b>{t.track ?? t.artist}</b>
                   {t.track && <span>{artistLine(t)}</span>}
@@ -368,13 +370,14 @@ function LiveRace({ m, round, allTime, mode, source, estimate, drivers, construc
           </div>
           <ol className="proj-list">
             {rows.slice(0, 5).map((r) => (
-              <li key={r.key} className="wash" style={washStyle(r)}>
+              <li key={r.key}>
                 <span className="proj-pos">{r.pos}</span>
-                <Move from={r.prevPos} to={r.pos} />
+                <Cover src={activeKind === 'constructors' ? coverOf(teams, 'artists', r) : coverOf(covers, mode, r)} of={activeKind === 'constructors' ? { artist: r.artist } : r} size={40} round={activeKind === 'constructors' || mode === 'artists'} />
                 <span className="proj-nm">
                   <b>{r.track ?? r.artist}</b>
                   {r.track && <span>{artistLine(r)}</span>}
                 </span>
+                <Move from={r.prevPos} to={r.pos} />
                 <span className="proj-pts">
                   {r.points.toLocaleString()}
                   {r.gained > 0 && <em>+{r.gained}</em>}
@@ -442,7 +445,7 @@ function SeasonReview({ year, rounds, drivers, mode, covers, onOpen }) {
           <li key={`${m.year}-${m.month}`}>
             <button onClick={() => onOpen(w)}>
               <span className="review-mo">R{m.round} · {m.month}월</span>
-              <Cover src={coverOf(covers, mode, w)} size={72} round={mode === 'artists'} />
+              <Cover src={coverOf(covers, mode, w)} of={w} size={72} round={mode === 'artists'} />
               <b>{name(w)}</b>
               <small>{Number(w.plays).toLocaleString()}회</small>
             </button>
@@ -515,7 +518,8 @@ function SeasonChart({ labels, series, view }) {
 
   const n = labels.length;
   const H = Math.round(Math.min(300, Math.max(220, W * 0.5)));
-  const P = { l: 34, r: 14, t: 16, b: 28 };
+  const named = W > 560;
+  const P = { l: 34, r: named ? 124 : 14, t: 16, b: 28 };
   const x = (i) => P.l + (n <= 1 ? 0 : (i / (n - 1)) * (W - P.l - P.r));
   const points = view === 'points';
   const val = (p) => (points ? p.cum : p.pos);
@@ -547,6 +551,11 @@ function SeasonChart({ labels, series, view }) {
     const liveSeg = a && b && val(a) != null && val(b) != null ? [[x(liveAt - 1), y(val(a))], [x(liveAt), y(val(b))]] : null;
     return { ...s, segs, liveSeg };
   });
+  // 선 끝에 이름을 단다. 겹치면 아래로 밀어 최소 간격을 지킨다
+  const ends = lines.map((s) => ({ key: s.key, label: s.label, color: s.color, y: y(val(s.pts[n - 1] ?? {}) ?? (points ? 0 : peak)) })).sort((a, b) => a.y - b.y);
+  ends.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 18); });
+  const over = (ends.at(-1)?.y ?? 0) - (H - P.b);
+  if (over > 0) for (let i = ends.length - 1, lim = H - P.b; i >= 0; i--, lim -= 18) ends[i].y = Math.min(ends[i].y, lim);
   const lead = points ? lines[0] : null;
   const leadPath = lead?.segs[0]?.map(([px, py], k) => `${k ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
 
@@ -613,6 +622,11 @@ function SeasonChart({ labels, series, view }) {
                   opacity={pick && pick.key !== s.key ? 0.25 : 1} className="chart-dot"
                   pointerEvents="none" />
         ))))}
+        {named && ends.map((e) => (
+          <text key={`${e.key}-n`} x={W - P.r + 14} y={e.y} className="chart-end" dominantBaseline="middle" opacity={pick && pick.key !== e.key ? 0.35 : 1}>
+            <tspan fill={e.color}>● </tspan>{e.label.length > 9 ? `${e.label.slice(0, 8)}…` : e.label}
+          </text>
+        ))}
       </svg>
 
       {/* the picked round, read out under the plot rather than over it, so no line is hidden */}
@@ -835,7 +849,17 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
   // into its genre's band as soon as the genre arrives.
   // each line in its artist's own colour
   const activeSeries = (activeKind === 'constructors' ? chartData.constructorSeries : chartData.driverSeries)
-    .map((sr) => ({ ...sr, color: artistColor(sr.artist) }));
+    .map((sr, i, all) => {
+      // 같은 가수의 둘째 곡부터는 같은 색을 밝게 해서 선이 갈리게 한다
+      const nth = all.slice(0, i).filter((x) => x.artist === sr.artist).length;
+      return { ...sr, color: nth ? `color-mix(in oklab, ${artistColor(sr.artist)} ${Math.max(35, 100 - nth * 38)}%, var(--ink))` : artistColor(sr.artist) };
+    });
+  // 순위표 줄마다 붙는 최근 다섯 라운드
+  const last5 = results.slice(0, 5).reverse();
+  const formOf = (key, team) => last5.map((m) => {
+    const t = m.top.filter((x) => (team ? (x.credits?.some((c) => c.key === key) ?? x.artist_key === key) || x.artist_key === key : normRowKey(x) === key)).sort((a, b) => a.rank - b.rank)[0];
+    return { k: `${m.year}-${m.month}`, label: `${m.year}년 ${m.month}월`, rank: t && t.rank <= 10 ? t.rank : null, plays: t ? Number(t.plays).toLocaleString() : 0 };
+  });
 
   return (
     <div className="season">
@@ -852,7 +876,7 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
                 items={topItems(drivers, { mode, covers: driverCovers, value: (r) => r.points, text: (r) => `${r.points}점` })} />
           {driverChamp && (
             <LeaderCard
-              tag={driverTag} name={driverChamp.track ?? driverChamp.artist}
+              of={driverChamp} tag={driverTag} name={driverChamp.track ?? driverChamp.artist}
               sub={driverChamp.track ? artistLine(driverChamp) : null}
               points={driverChamp.points} wins={driverChamp.wins} podiums={driverChamp.podiums}
               color={artistColor(driverChamp.artist)}
@@ -862,7 +886,7 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
           )}
           {constructorChamp && (
             <LeaderCard
-              tag={constructorTag} name={constructorChamp.artist} sub={null}
+              of={{ artist: constructorChamp.artist }} tag={constructorTag} name={constructorChamp.artist} sub={null}
               points={constructorChamp.points} wins={constructorChamp.wins} podiums={constructorChamp.podiums}
               color={artistColor(constructorChamp.artist)}
               cover={coverOf(teamCovers, 'artists', constructorChamp)} round
@@ -879,7 +903,7 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
 
       {liveRace && (
         <LiveRace
-          m={liveRace} round={liveRace.round} allTime={allTime}
+          covers={driverCovers} teams={teamCovers} m={liveRace} round={liveRace.round} allTime={allTime}
           mode={mode} source={source} estimate={estimate}
           drivers={drivers} constructors={constructors}
         />
@@ -930,7 +954,8 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
                       name={d.track ?? d.artist} sub={d.track ? artistLine(d) : null}
                       points={d.points} wins={d.wins} podiums={d.podiums}
                       pointsFinishes={d.pointsFinishes} finishes={d.finishes}
-                      fill={fillStyle(d)} wash={washStyle(d)} share={d.points / (drivers[0].points || 1)}
+                      of={d} form={formOf(key, false)}
+                      fill={fillStyle(d)} share={d.points / (drivers[0].points || 1)}
                       cover={coverOf(driverCovers, mode, d)} round={mode === 'artists'}
                       onOpen={() => open(d)}
                     />
@@ -962,7 +987,8 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
                       name={c.artist} sub={null}
                       points={c.points} wins={c.wins} podiums={c.podiums}
                       pointsFinishes={c.pointsFinishes} finishes={c.finishes}
-                      fill={{ background: artistColor(c.artist) }} wash={{ '--wash': artistColor(c.artist) }}
+                      of={{ artist: c.artist }} form={formOf(c.artist_key, true)}
+                      fill={{ background: artistColor(c.artist) }}
                       share={c.points / (constructors[0].points || 1)}
                       cover={coverOf(teamCovers, 'artists', c)} round
                       onOpen={() => open(c)}
@@ -990,7 +1016,7 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
               </div>
               <ol className="gp-cal">
                 <li className="gp-cols" aria-hidden="true">
-                  <span>라운드</span><span>그랑프리</span><span>우승</span><span>재생</span><span />
+                  <span /><span>달</span><span>우승</span><span>재생</span><span />
                 </li>
                 {results.map((m) => {
                   const winner = m.top.find((t) => t.rank === 1) ?? m.top[0];
@@ -1000,14 +1026,14 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
                   return (
                     <Fragment key={key}>
                       <li
-                        className="gp-cal-row wash" style={washStyle(winner)} role="button" tabIndex={0} aria-expanded={isOpen}
+                        className="gp-cal-row" role="button" tabIndex={0} aria-expanded={isOpen}
                         onClick={toggle}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
                       >
-                        <span className="gp-rd"><Chequered />R{m.round}</span>
+                        <span className="gp-rd">R{m.round}</span>
                         <span className="gp-mo">{moLabel(m, allTime)}</span>
                         <span className="gp-nm">
-                          <Cover src={coverOf(winnerCovers, mode, winner)} size={36} round={mode === 'artists'} />
+                          <Cover src={coverOf(winnerCovers, mode, winner)} of={winner} size={36} round={mode === 'artists'} />
                           <span>
                             <b>{winner.track ?? winner.artist}</b>
                             {winner.track && <span>{artistLine(winner)}</span>}

@@ -25,9 +25,11 @@ function Side({ s, t, pic, top, align }) {
   const color = artistColor(t.artist);
   return (
     <span className={`rr-side ${align}${s.p3 != null && top > 0 && s.p3 === top ? ' fast' : ''}`}>
-      <Cover src={pic} size={48} round={!isTrack(t)} />
-      <b className="rr-name">{nameOf(t)}</b>
-      <small className="rr-pos">P{s.pos} · {s.pts != null ? `${num(s.pts)}pt` : `${num(s.plays)}회`}</small>
+      <span className="rr-id">
+        <Cover src={pic} of={t} size={48} round={!isTrack(t)} />
+        <span><b className="rr-name">{nameOf(t)}</b>
+        <small className="rr-pos">{s.pos}위 · {s.pts != null ? `${num(s.pts)}pt` : `${num(s.plays)}회`}</small></span>
+      </span>
       {s.p3 != null && (
         <>
           <span className="rr-pace" data-trend={s.trend || undefined}>
@@ -55,7 +57,7 @@ export function RadioCard({ it, covers, onOpen }) {
         <span className="rr-odds-list">
           {it.odds.map((o, i) => (
             <span className="rr-odd" key={i}>
-              <Cover src={pic(o)} size={40} round={!isTrack(o)} />
+              <Cover src={pic(o)} of={o} size={40} round={!isTrack(o)} />
               <span className="rr-odd-body">
                 <b className="rr-name">{nameOf(o)}</b>
                 <span className="rr-bar"><i style={{ width: `${Math.max(2, o.pct)}%`, background: artistColor(o.artist) }} /></span>
@@ -133,7 +135,7 @@ export function RadioCard({ it, covers, onOpen }) {
   return (
     <button className="rr-card rr-solo wash" style={{ '--wash': artistColor((it.targets ?? [])[0]?.artist) }} onClick={() => onOpen(it)} disabled={!pics.length}>
       <span className={`rr-pics n${pics.length}`} aria-hidden="true">
-        {pics.map((t, i) => <Cover key={i} src={pic(t)} size={pics.length > 1 ? 48 : 60} round={!isTrack(t)} />)}
+        {pics.map((t, i) => <Cover key={i} of={t} src={pic(t)} size={pics.length > 1 ? 48 : 60} round={!isTrack(t)} />)}
       </span>
       <span className="rr-body">
         <span className="rr-tag">{it.title}</span>
@@ -141,7 +143,7 @@ export function RadioCard({ it, covers, onOpen }) {
         {s?.p3 != null ? (
           <span className="rr-paceline" data-trend={s.trend || undefined}>
             예상 페이스 <b>{one(s.p3)}</b>회/일{s.trend && <i>{ARROW[s.trend]}</i>}
-            <span>· 7일 평균 {one(s.p7)}</span>
+            <span className="p7">7일 평균 {one(s.p7)}</span>
           </span>
         ) : it.detail && <span className="rr-detail">{it.detail}</span>}
         {s?.mark && (

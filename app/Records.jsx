@@ -120,7 +120,7 @@ function Award({ def, list, covers, onSelect, club, source, estimate }) {
         <>
           <div className={def.split ? 'award-split' : undefined}>
             <button className="award-holder" onClick={() => onSelect(target(first))}>
-              <Cover src={coverOf(covers[mode(first)], mode(first), first)} size={60} round={!first.track} />
+              <Cover src={coverOf(covers[mode(first)], mode(first), first)} of={first} size={60} round={!first.track} />
               <span className="award-nm">
                 <b>{first.track ?? first.artist}</b>
                 {first.track && <span>{artistLine(first)}</span>}
@@ -141,7 +141,7 @@ function Award({ def, list, covers, onSelect, club, source, estimate }) {
                 <li key={i} className={def.split ? 'rest-split' : undefined}>
                   <button onClick={() => onSelect(target(h))}>
                     <span className="award-place">{i + 2}</span>
-                    {club && <Cover src={coverOf(covers.artists, 'artists', h)} size={34} round />}
+                    {club && <Cover src={coverOf(covers.artists, 'artists', h)} of={h} size={34} round />}
                     <span className="award-rest-nm">
                       {h.track ?? h.artist}{h.track && <em> · {artistLine(h)}</em>}
                     </span>
@@ -182,7 +182,7 @@ function Club({ mode, members, covers, onSelect, kicker, when, sub, short, lead,
     <div className="club">
       <button className="replay-no1 club-lead spot" onClick={() => onSelect(target(latest))}>
         {pic(latest) && <span className="spot-bg" aria-hidden="true" style={{ backgroundImage: `url(${pic(latest)})` }} />}
-        <Cover src={pic(latest)} size={168} round={round} />
+        <Cover src={pic(latest)} of={latest} size={168} round={round} />
         <span>
           <em>{kicker}</em>
           <b>{name(latest)}</b>
@@ -196,7 +196,7 @@ function Club({ mode, members, covers, onSelect, kicker, when, sub, short, lead,
           <li key={`${h.artist_key}\u0000${h.track_key ?? ''}`}>
             <button className="row" onClick={() => onSelect(target(h))}>
               <span className="rk">{i + 1}</span>
-              <Cover src={pic(h)} size={44} round={round} />
+              <Cover src={pic(h)} of={h} size={44} round={round} />
               <span className="nm">
                 <b>{name(h)}</b>
                 <span>{sub(h)}</span>
@@ -264,7 +264,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
         <li key={`${h.artist_key}\u0000${h.track_key ?? ''}`}>
           <button onClick={() => onSelect(target(h))}>
             <span className="st-rk">{from + i}</span>
-            <Cover src={pic(h)} size={48} round={!h.track} />
+            <Cover src={pic(h)} of={h} size={48} round={!h.track} />
             <span><b>{name(h)}</b>{h.track && <em>{artistLine(h)}</em>}</span>
             <span className="st-v">{def ? <>{formatValue(def, h.value).v}{formatValue(def, h.value).unit}</> : null}</span>
           </button>
@@ -284,7 +284,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
         <SK>{kind === 'artists' ? '최근 1000회 달성' : '최근 100회 달성'}</SK>
         <SH small>{kind === 'artists' ? '1000 Club' : '100 Club'} · {members.length}{kind === 'artists' ? '팀' : '곡'}</SH>
         <button className="st-hero-cover" style={{ width: '50%', margin: '14px 0 16px' }} onClick={() => onSelect(target(latest))}>
-          <Cover src={pic(latest)} size={220} round={kind === 'artists'} />
+          <Cover src={pic(latest)} of={latest} size={220} round={kind === 'artists'} />
         </button>
         <p className="st-title">{name(latest)}</p>
         <p className="st-meta">{latest.track ? `${artistLine(latest)} · ` : ''}{at(latest)} · {took(latest)}</p>
@@ -296,7 +296,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
                 <li key={i}>
                   <button onClick={() => onSelect(target(h))}>
                     <span className="st-rk">{members.length - 1 - i}</span>
-                    <Cover src={pic(h)} size={44} round={kind === 'artists'} />
+                    <Cover src={pic(h)} of={h} size={44} round={kind === 'artists'} />
                     <span><b>{name(h)}</b><em>{took(h)}</em></span>
                     <span className="st-v">{kind === 'artists' ? shortDay(h.reached_at) : shortDay(h.to)}</span>
                   </button>
@@ -356,7 +356,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
             <div className={isArtist ? 'st-fill st-fill-end' : 'st-fill'}>
               {!isArtist && (
                 <button className="st-hero-cover" style={{ width: '50%', margin: '10px 0 14px' }} onClick={() => onSelect(target(first))}>
-                  <Cover src={pic(first)} size={200} />
+                  <Cover src={pic(first)} of={first} size={200} />
                 </button>
               )}
               <p className="st-big-v">{val(def, first)}</p>
@@ -387,7 +387,7 @@ function AwardStories({ records, covers, onSelect, onClose }) {
  */
 export default function Records({ source, estimate, version, calendar, onSelect, onContext }) {
   // one group at a time, the 1000 Club first, rather than one long scroll
-  const [group, setGroup] = useState(AWARD_GROUPS[0].key);
+  const [picked, setGroup] = useState(null);
   const [view, setView] = useStoryView('awards', 'list');
   useEffect(() => { onContext?.({ view: 'records', label: 'Awards' }); }, [onContext]);
   const [plays, setPlays] = useState(null);
@@ -424,7 +424,11 @@ export default function Records({ source, estimate, version, calendar, onSelect,
     );
   }
 
+  // 아무것도 고르지 않았으면 기록이 있는 첫 부문을 연다
+  const has = (def) => records[def.key]?.length > 0;
+  const group = picked ?? (AWARD_GROUPS.find((g) => g.items.some(has)) ?? AWARD_GROUPS[0]).key;
   const activeGroup = AWARD_GROUPS.find((g) => g.key === group);
+  const none = (activeGroup?.items ?? []).filter((def) => !has(def));
 
   return (
     <section className="view records">
@@ -453,7 +457,7 @@ export default function Records({ source, estimate, version, calendar, onSelect,
       <nav className="jump awards-jump" aria-label="부문">
         {AWARD_GROUPS.map((g) => (
           <button key={g.key} className="chip" aria-pressed={group === g.key} onClick={() => setGroup(g.key)}>
-            {g.title}
+            {g.title}{g.items.some(has) && <small>{g.items.filter(has).length}</small>}
           </button>
         ))}
         <button className="chip" aria-pressed={group === 'patterns'} onClick={() => setGroup('patterns')}>
@@ -472,15 +476,21 @@ export default function Records({ source, estimate, version, calendar, onSelect,
           {activeGroup.items.filter((def) => def.banner).map((def) => (
             <ClubBanner key={def.key} def={def} list={records[def.key]} covers={covers} onSelect={onSelect} />
           ))}
-          {activeGroup.items.filter((def) => def.roster).map((def) => (
+          {activeGroup.items.filter((def) => def.roster && has(def)).map((def) => (
             <ClubRoster key={def.key} def={def} list={records[def.key]} covers={covers} onSelect={onSelect} />
           ))}
           <div className="awards">
-            {activeGroup.items.filter((def) => !def.banner && !def.roster).map((def) => (
+            {activeGroup.items.filter((def) => !def.banner && !def.roster && has(def)).map((def) => (
               <Award key={def.key} def={def} list={records[def.key]} covers={covers} onSelect={onSelect}
                      club={activeGroup.key === 'club'} source={source} estimate={estimate} />
             ))}
           </div>
+          {none.length > 0 && (
+            <div className="award-wait">
+              <b>아직 주인이 없는 기록</b>
+              <ul>{none.map((def) => <li key={def.key}><span>{def.title}{def.tag ? ` ${def.tag}` : ''}</span><small>{def.note}</small></li>)}</ul>
+            </div>
+          )}
         </div>
       )}
     </section>

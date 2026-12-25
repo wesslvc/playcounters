@@ -12,8 +12,8 @@ import { useCovers, coverOf } from './useCovers';
 import Trend from './Trend';
 import Picker from './Picker';
 import { Seg, Cover, Stat, Delta, dayLabel } from './ui';
-import Disc from './Disc';
-import { discItems } from './discItems';
+import Tops from './Tops';
+import { topItems } from './topItems';
 
 const SORTS = [
   ['plays', '재생 횟수', '회'],
@@ -379,9 +379,9 @@ export default function Chart({ source: src, mode, estimate, calendar, version, 
             <Stat value={s ? s.days.toLocaleString() : '—'} label="들은 날" />
           </div>
         </div>
-        <Disc
+        <Tops
           label={`${rangeTitle(sel)} 순위`} onPick={(x) => onSelect(target(x.row))}
-          items={discItems(rows, { mode, covers, value: (r) => r[sort], text: (r) => `${fmt(r[sort], sort)}${sort === 'minutes' ? '' : unit}` })}
+          items={topItems(rows, { mode, covers, value: (r) => r[sort], text: (r) => `${fmt(r[sort], sort)}${sort === 'minutes' ? '' : unit}` })}
         />
       </div>
 

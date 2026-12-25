@@ -1,7 +1,7 @@
 'use client';
 
-import Disc from './Disc';
-import { discItems } from './discItems';
+import Tops from './Tops';
+import { topItems } from './topItems';
 import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
 import { rowKey, normRowKey } from '@/lib/keys';
 import { artistColor } from '@/lib/genre';
@@ -848,8 +848,8 @@ export default function Season({ mode, source, estimate, year, allTime, onSelect
 
       {racesRun > 0 && (
         <div className="leaders">
-          <Disc label="챔피언십 점수" onPick={(x) => open(x.row)}
-                items={discItems(drivers, { mode, covers: driverCovers, value: (r) => r.points, text: (r) => `${r.points}점` })} />
+          <Tops label="챔피언십 점수" onPick={(x) => open(x.row)}
+                items={topItems(drivers, { mode, covers: driverCovers, value: (r) => r.points, text: (r) => `${r.points}점` })} />
           {driverChamp && (
             <LeaderCard
               tag={driverTag} name={driverChamp.track ?? driverChamp.artist}

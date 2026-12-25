@@ -1,7 +1,7 @@
 'use client';
 
-import Disc from './Disc';
-import { discItems } from './discItems';
+import Tops from './Tops';
+import { topItems } from './topItems';
 import { hiRes } from '@/lib/hires';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -1110,8 +1110,8 @@ export default function YearReplay({ year, source, estimate, version, onSelect, 
   return (
     <div className="yr">
       <div className="replay-hero yr-hero">
-        <Disc label="많이 들은 곡" onPick={(x) => onSelect(target(x.row))}
-                    items={discItems(tracks, { mode: 'tracks', covers: songCovers, value: (r) => r.plays, text: (r) => `${Number(r.plays).toLocaleString()}회` })} />
+        <Tops label="많이 들은 곡" onPick={(x) => onSelect(target(x.row))}
+                    items={topItems(tracks, { mode: 'tracks', covers: songCovers, value: (r) => r.plays, text: (r) => `${Number(r.plays).toLocaleString()}회` })} />
         <div className="replay-in">
           <p className="replay-k">연말결산{data.live ? ' · 진행 중' : ''}</p>
           <h1>{year}<span> Replay</span></h1>

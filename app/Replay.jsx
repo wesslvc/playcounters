@@ -1,7 +1,7 @@
 'use client';
 
-import Disc from './Disc';
-import { discItems } from './discItems';
+import Tops from './Tops';
+import { topItems } from './topItems';
 import { hiRes } from '@/lib/hires';
 import { songPicker, pickMoodMatch } from '@/lib/storyMusic';
 import { pointsForRank } from '@/lib/rank';
@@ -531,8 +531,8 @@ export default function Replay({ source, estimate, calendar, version, onSelect, 
         <>
           <div className="replay-bento">
             <div className="replay-hero">
-              <Disc label="많이 들은 곡" onPick={(x) => onSelect(x.row)}
-                    items={discItems(tracks, { mode: 'tracks', covers: songCovers, value: (r) => r.plays, text: (r) => `${Number(r.plays).toLocaleString()}회` })} />
+              <Tops label="많이 들은 곡" onPick={(x) => onSelect(x.row)}
+                    items={topItems(tracks, { mode: 'tracks', covers: songCovers, value: (r) => r.plays, text: (r) => `${Number(r.plays).toLocaleString()}회` })} />
               <div className="replay-in">
                 <p className="replay-k">Replay · {data.year}년 {Q_MONTHS[data.q]}{data.live ? ' · 진행 중' : ''}</p>
                 <h1>{data.year}<span> Q{data.q}</span></h1>

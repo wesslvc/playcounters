@@ -28,6 +28,7 @@ export default function Picker({ value, label, options, onChange, disabled }) {
         </button>
         {open && (
           <div className="menu" role="listbox">
+            {!options.length && <p className="menu-none">여기에는 아직 들은 기록이 없어요</p>}
             {options.map((o) => (
               <button
                 key={String(o.value)}

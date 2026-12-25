@@ -174,8 +174,6 @@ input[type="file"]::file-selector-button { height:44px; margin-right:14px; paddi
 @media (max-width:959px) {
   .chart-header { display:flex; flex-direction:column; align-items:stretch } .chart-header-left { display:contents }
   .chart-header .tops { margin:22px 0 6px } .chart-header .stats { order:3; max-width:none }
-  .picks { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-left:calc(-1 * var(--s-pad)); margin-right:calc(-1 * var(--s-pad)); padding:0 var(--s-pad) }
-  .picks::-webkit-scrollbar { display:none }
 }
 @media (max-width:900px) { .pc-land .s-head { order:-2; gap:8px } .pc-land .pc-stage { order:-1 } .pc-land .s-nav { gap:0 } .pc-land .s-nav a { padding:9px 10px; white-space:nowrap } .season-top-side .picks { margin:0; padding:0 } }
 :root[data-theme] .seg button[aria-pressed="true"] { background:var(--s-btn); color:var(--s-on-btn) }

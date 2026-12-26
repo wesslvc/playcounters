@@ -3,6 +3,8 @@ import { db } from '@/lib/db';
 import { syncUser, USER_COLUMNS } from '@/lib/sync';
 import { findCredits } from '@/lib/credits';
 import { collectNew } from '@/lib/collect';
+import { englishTitle } from '@/lib/apple';
+import { fold } from '@/lib/match';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -61,6 +63,17 @@ export async function GET(req) {
   if (splitErr) console.error('split_combined_artists failed', splitErr.message);
   const { error: dupErr } = await db.rpc('merge_obvious_duplicates');
   if (dupErr) console.error('merge_obvious_duplicates failed', dupErr.message);
+  // the same song under several names: everyone once a day, else whoever was heard lately
+  const at = new Date();
+  const { count: named } = await db.from('song_names').select('track_key', { count: 'exact', head: true });
+  const full = !named || (at.getUTCHours() === 19 && at.getUTCMinutes() < 20);
+  const { error: sameErr } = await db.rpc('merge_same_songs', { p_since: full ? null : new Date(at.getTime() - 3 * 3600000) });
+  if (sameErr) console.error('merge_same_songs failed', sameErr.message);
+  try {
+    await lookUpTitles(TITLE_BATCH);
+  } catch (e) {
+    console.error('title lookup failed', e.message);
+  }
   let credited = 0;
   try {
     credited = await backfillCredits(CREDIT_BATCH);
@@ -72,6 +85,25 @@ export async function GET(req) {
 }
 
 const CREDIT_BATCH = 20;
+const TITLE_BATCH = 8;
+
+/** English names of songs known only in Korean, so both count as one. */
+async function lookUpTitles(limit) {
+  const { data, error } = await db.rpc('titles_to_look_up', { p_limit: limit });
+  if (error) throw error;
+  for (const t of data ?? []) {
+    const { data: names } = await db.from('plays').select('artist').eq('artist_key', t.artist_key).limit(400);
+    const known = new Set([fold(t.artist_key), ...(names ?? []).map((n) => fold(n.artist))]);
+    let english = null;
+    try {
+      english = await englishTitle(t.artist, t.track, (name) => known.has(fold(name)));
+    } catch (e) {
+      // busy or signed out: all of them wait for the next run; a name Apple won't search for is done with
+      if (!/ 4(?!01|03|29)\d\d$/.test(e.message)) throw e;
+    }
+    await db.rpc('save_title_lookup', { p_artist_key: t.artist_key, p_track_key: t.track_key, p_english: english });
+  }
+}
 
 async function backfillCredits(limit) {
   const { data, error } = await db.rpc('tracks_missing_credits', { p_limit: limit });

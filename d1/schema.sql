@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
   apple_token         TEXT,
   apple_state         TEXT,
   apple_error         TEXT,
+  apple_replay        TEXT,
   google_id           TEXT,
   google_email        TEXT,
   scrobble_token      TEXT,
@@ -108,6 +109,25 @@ CREATE TABLE IF NOT EXISTS track_aliases (
   alias_key     TEXT NOT NULL,
   canonical_key TEXT NOT NULL,
   PRIMARY KEY (artist_key, alias_key)
+);
+
+-- One way to write each song that is written several ways (AKMU/악뮤),
+-- the most played one. Refreshed by merge_same_songs.
+CREATE TABLE IF NOT EXISTS song_names (
+  artist_key TEXT NOT NULL,
+  track_key  TEXT NOT NULL,
+  artist     TEXT NOT NULL,
+  track      TEXT NOT NULL,
+  album      TEXT,
+  PRIMARY KEY (artist_key, track_key)
+);
+
+-- Korean titles already looked up for their English name.
+CREATE TABLE IF NOT EXISTS title_lookups (
+  artist_key TEXT NOT NULL,
+  track_key  TEXT NOT NULL,
+  english    TEXT,
+  PRIMARY KEY (artist_key, track_key)
 );
 
 -- ---------- track credits ----------

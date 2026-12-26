@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { syncApple, syncYtm } from '@/lib/sync';
+import { reconcileApple, syncApple, syncYtm } from '@/lib/sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -26,7 +26,7 @@ export async function GET(req) {
   if (!allowed.includes(auth)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   const [{ data: appleUsers, error: aErr }, { data: ytmUsers, error: yErr }] = await Promise.all([
-    db.from('users').select('id, spotify_id, apple_token, apple_state')
+    db.from('users').select('id, spotify_id, apple_token, apple_state, apple_replay')
       .not('apple_token', 'is', null).is('apple_error', null),
     db.from('users').select('id, spotify_id, ytm_cookie, ytm_state')
       .not('ytm_cookie', 'is', null).is('ytm_error', null),
@@ -41,10 +41,20 @@ export async function GET(req) {
   ].sort((a, b) => a.at - b.at).slice(0, MAX_POLL_USERS);
 
   const report = [];
+  let replays = 0;
   for (const job of queue) {
     try {
       const r = job.svc === 'apple' ? await syncApple(job.user) : await syncYtm(job.user);
       report.push({ svc: job.svc, user: job.user.spotify_id, ...r });
+      // songs on repeat, from Apple's own counts: one listener a run
+      if (job.svc === 'apple' && !replays) {
+        try {
+          const back = await reconcileApple(job.user);
+          if (!back.waiting) { replays += 1; report.push({ svc: 'replay', user: job.user.spotify_id, ...back }); }
+        } catch (e) {
+          console.error('replay failed for', job.user.spotify_id, e.message);
+        }
+      }
     } catch (e) {
       console.error(`${job.svc} poll failed for`, job.user.spotify_id, e.message);
       report.push({ svc: job.svc, user: job.user.spotify_id, error: e.message });
